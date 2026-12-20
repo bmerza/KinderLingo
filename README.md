@@ -1,6 +1,10 @@
 # KinderLingo (6 Languages)
 
+![KinderLingo](KinderLingo.jpg)
+
 A collection of interactive educational HTML pages for kids, available in **6 languages**: Romanian, English, German, Chinese, Russian, and Arabic.
+
+**Live demo (GitHub Pages):** [https://bmerza.github.io/KinderLingo/](https://bmerza.github.io/KinderLingo/)
 
 ## What's included
 
@@ -16,7 +20,7 @@ No server or installation required.
 3. Use the **◀ / ▶** arrows or the dropdown menu to navigate between pages. The selected page is displayed below.
 
 It also works on phones and tablets (responsive layout).
-**GitHub Pages** for online access.
+> Live version: open the project online at [https://bmerza.github.io/KinderLingo/](https://bmerza.github.io/KinderLingo/).
 
 ## Included pages
 
