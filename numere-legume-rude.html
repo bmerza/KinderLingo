@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="claude:search" content="Joc educativ tactil pentru copii mici: numere 1-9, legume și rude, cu animații de felicitare, în română, engleză și germană. Butoane mari, fără meniuri complicate.">
+<title>Jocul celor mici</title>
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; }
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  background: linear-gradient(#e8f7ff, #fff7e8);
+  overflow: hidden;
+  user-select: none; -webkit-user-select: none;
+  touch-action: manipulation;
+}
+#app { height: 100%; display: flex; flex-direction: column; align-items: center; padding: 12px; gap: 12px; }
+
+/* Bara de sus: home + limbi */
+.topbar { display: flex; gap: 12px; width: 100%; max-width: 760px; align-items: stretch; }
+.home {
+  width: 110px; height: 90px; font-size: 52px; border: none; border-radius: 28px;
+  background: #fff; box-shadow: 0 6px 0 #d9d9d9; cursor: pointer; flex: none;
+}
+.langs { display: flex; gap: 12px; flex: 1; }
+.langs button {
+  flex: 1; height: 90px; font-size: 48px; border: none; border-radius: 28px;
+  background: #fff; box-shadow: 0 6px 0 #d9d9d9; cursor: pointer;
+}
+.langs button.active { background: #ffcc66; box-shadow: 0 6px 0 #e0a030; }
+
+/* Meniu principal - 3 butoane mari */
+#menu {
+  flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 22px;
+  width: 100%; max-width: 640px;
+}
+.big {
+  height: 150px; font-size: 56px; font-weight: bold; border: none; border-radius: 36px;
+  color: #333; cursor: pointer; transition: transform .1s; box-shadow: 0 10px 0 rgba(0,0,0,.12);
+}
+.big:active { transform: scale(0.96); }
+.big.numbers { background: #d6e4ff; }
+.big.veg { background: #c8f2d6; }
+.big.family { background: #ffe0a3; }
+
+/* Ecranul de joc */
+#gameView { flex: 1; min-height: 0; width: 100%; max-width: 760px; display: flex; flex-direction: column; gap: 12px; }
+#grid {
+  flex: 1; min-height: 0; display: grid;
+  grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 14px;
+}
+.card {
+  border: none; border-radius: 32px; background: #fff; min-height: 0; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  cursor: pointer; box-shadow: 0 8px 0 #e6e6e6; transition: transform .1s;
+  color: #333; font-weight: bold; padding: 6px; overflow: hidden; container-type: size;
+  font-size: min(5vh, 6vw);
+}
+.card:active { transform: scale(0.94); }
+.card .emoji { font-size: min(14vh, 15vw); line-height: 1.1; }
+.card .digit { font-size: min(30cqh, 30cqw); line-height: 1; color: #3b6fd8; }
+.card .dots { display: grid; grid-template-columns: repeat(3, auto); justify-content: center; align-content: center; gap: 0 2px; font-size: min(13cqh, 14cqw); line-height: 1.1; max-width: 92%; }
+.card .label { font-size: min(5vh, 6vw); }
+
+#feedback {
+  width: 100%; min-height: 70px; background: #fff; border-radius: 28px;
+  font-size: min(6vh, 36px); font-weight: bold; color: #444;
+  display: flex; align-items: center; justify-content: center; padding: 10px;
+}
+
+/* Confetti și stele */
+.piece {
+  position: fixed; width: 14px; height: 14px; border-radius: 3px; pointer-events: none; z-index: 50;
+  animation: fall 1.6s ease-in forwards;
+}
+@keyframes fall { to { transform: translate(var(--dx), 110vh) rotate(720deg); opacity: 0; } }
+.star {
+  position: fixed; font-size: 60px; pointer-events: none; z-index: 60;
+  animation: starUp 1.2s ease-out forwards;
+}
+@keyframes starUp { from { transform: scale(.3); opacity: 1; } to { transform: translateY(-160px) scale(1.4); opacity: 0; } }
+.hidden { display: none !important; }
+
+/* Limbi: două rânduri compacte */
+button { font-family: inherit; }
+body { font-family: Arial, "Noto Sans SC", "Noto Sans Arabic", "Noto Sans Cyrillic", "Microsoft YaHei", "Segoe UI", Helvetica, sans-serif; }
+.topbar { align-items: center; }
+.home { height: 112px; }
+.langs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; flex: 1; }
+.langs button { height: 52px; font-size: 28px; border-radius: 18px; box-shadow: 0 4px 0 #d9d9d9; padding: 0; }
+.langs button.active { box-shadow: 0 4px 0 #e0a030; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <button class="home hidden" id="homeBtn" aria-label="Home">🏠</button>
+    <div class="langs">
+      <button data-lang="ro" class="active" aria-label="Română">🇷🇴</button>
+      <button data-lang="en" aria-label="English">🇬🇧</button>
+      <button data-lang="de" aria-label="Deutsch">🇩🇪</button>
+      <button data-lang="zh" aria-label="中文">🇨🇳</button>
+      <button data-lang="ru" aria-label="Русский">🇷🇺</button>
+      <button data-lang="ar" aria-label="العربية">🇸🇦</button>
+    </div>
+  </div>
+
+  <div id="menu">
+    <button class="big numbers" id="btnNumbers"></button>
+    <button class="big veg" id="btnVeg"></button>
+    <button class="big family" id="btnFamily"></button>
+  </div>
+
+  <div id="gameView" class="hidden">
+    <div id="grid"></div>
+    <div id="feedback" aria-live="polite"></div>
+  </div>
+</div>
+
+<script>
+/* ---------- Texte și conținut pe limbi ---------- */
+const DOT = "🍎";
+const CONTENT = {
+  ro: {
+    menu: ["🔢 Numere", "🥕 Legume", "👨‍👩‍👧 Rude"],
+    prompt: { numbers: "Atinge un număr! 🔢", veg: "Atinge un legumeaș! 🥕", family: "Atinge o rudă! 💛" },
+    bravo: ["Bravo!", "Super!", "Minunat!"],
+    speech: "ro-RO",
+    numberWords: ["unu", "doi", "trei", "patru", "cinci", "șase", "șapte", "opt", "nouă"],
+    veg: [
+      { e: "🥕", n: "Morcov" }, { e: "🍅", n: "Roșie" }, { e: "🥔", n: "Cartof" },
+      { e: "🥒", n: "Castravete" }, { e: "🌽", n: "Porumb" }, { e: "🥦", n: "Broccoli" },
+      { e: "🍆", n: "Vânătă" }, { e: "🫑", n: "Ardei" }, { e: "🧅", n: "Ceapă" }
+    ],
+    family: [
+      { e: "👩", n: "Mama" }, { e: "👨", n: "Tata" }, { e: "👵", n: "Bunica" },
+      { e: "👴", n: "Bunicul" }, { e: "👧", n: "Sora" }, { e: "👦", n: "Fratele" },
+      { e: "👩‍🦰", n: "Mătușa" }, { e: "🧔", n: "Unchiul" }, { e: "👶", n: "Bebe" }
+    ]
+  },
+  en: {
+    menu: ["🔢 Numbers", "🥕 Vegetables", "👨‍👩‍👧 Family"],
+    prompt: { numbers: "Touch a number! 🔢", veg: "Touch a vegetable! 🥕", family: "Touch a family member! 💛" },
+    bravo: ["Great!", "Super!", "Wonderful!"],
+    speech: "en-US",
+    numberWords: ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine"],
+    veg: [
+      { e: "🥕", n: "Carrot" }, { e: "🍅", n: "Tomato" }, { e: "🥔", n: "Potato" },
+      { e: "🥒", n: "Cucumber" }, { e: "🌽", n: "Corn" }, { e: "🥦", n: "Broccoli" },
+      { e: "🍆", n: "Eggplant" }, { e: "🫑", n: "Pepper" }, { e: "🧅", n: "Onion" }
+    ],
+    family: [
+      { e: "👩", n: "Mom" }, { e: "👨", n: "Dad" }, { e: "👵", n: "Grandma" },
+      { e: "👴", n: "Grandpa" }, { e: "👧", n: "Sister" }, { e: "👦", n: "Brother" },
+      { e: "👩‍🦰", n: "Aunt" }, { e: "🧔", n: "Uncle" }, { e: "👶", n: "Baby" }
+    ]
+  },
+  de: {
+    menu: ["🔢 Zahlen", "🥕 Gemüse", "👨‍👩‍👧 Familie"],
+    prompt: { numbers: "Berühre eine Zahl! 🔢", veg: "Berühre ein Gemüse! 🥕", family: "Berühre ein Familienmitglied! 💛" },
+    bravo: ["Toll!", "Super!", "Prima!"],
+    speech: "de-DE",
+    numberWords: ["eins", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun"],
+    veg: [
+      { e: "🥕", n: "Karotte" }, { e: "🍅", n: "Tomate" }, { e: "🥔", n: "Kartoffel" },
+      { e: "🥒", n: "Gurke" }, { e: "🌽", n: "Mais" }, { e: "🥦", n: "Brokkoli" },
+      { e: "🍆", n: "Aubergine" }, { e: "🫑", n: "Paprika" }, { e: "🧅", n: "Zwiebel" }
+    ],
+    family: [
+      { e: "👩", n: "Mama" }, { e: "👨", n: "Papa" }, { e: "👵", n: "Oma" },
+      { e: "👴", n: "Opa" }, { e: "👧", n: "Schwester" }, { e: "👦", n: "Bruder" },
+      { e: "👩‍🦰", n: "Tante" }, { e: "🧔", n: "Onkel" }, { e: "👶", n: "Baby" }
+    ]
+  },
+  zh: {
+    menu: ["🔢 数字", "🥕 蔬菜", "👨‍👩‍👧 家人"],
+    prompt: { numbers: "点一点！ 🔢", veg: "点一点！ 🥕", family: "点一点！ 💛" },
+    bravo: ["棒极了！", "太好了！", "真棒！"],
+    speech: "zh-CN",
+    numberWords: ["一", "二", "三", "四", "五", "六", "七", "八", "九"],
+    veg: [
+      { e: "🥕", n: "胡萝卜" }, { e: "🍅", n: "番茄" }, { e: "🥔", n: "土豆" },
+      { e: "🥒", n: "黄瓜" }, { e: "🌽", n: "玉米" }, { e: "🥦", n: "西兰花" },
+      { e: "🍆", n: "茄子" }, { e: "🫑", n: "甜椒" }, { e: "🧅", n: "洋葱" }
+    ],
+    family: [
+      { e: "👩", n: "妈妈" }, { e: "👨", n: "爸爸" }, { e: "👵", n: "奶奶" },
+      { e: "👴", n: "爷爷" }, { e: "👧", n: "姐姐" }, { e: "👦", n: "哥哥" },
+      { e: "👩‍🦰", n: "姑姑" }, { e: "🧔", n: "叔叔" }, { e: "👶", n: "宝宝" }
+    ]
+  },
+  ru: {
+    menu: ["🔢 Числа", "🥕 Овощи", "👨‍👩‍👧 Родственники"],
+    prompt: { numbers: "Коснись! 🔢", veg: "Коснись! 🥕", family: "Коснись! 💛" },
+    bravo: ["Браво!", "Супер!", "Отлично!"],
+    speech: "ru-RU",
+    numberWords: ["один", "два", "три", "четыре", "пять", "шесть", "семь", "восемь", "девять"],
+    veg: [
+      { e: "🥕", n: "Морковь" }, { e: "🍅", n: "Помидор" }, { e: "🥔", n: "Картофель" },
+      { e: "🥒", n: "Огурец" }, { e: "🌽", n: "Кукуруза" }, { e: "🥦", n: "Брокколи" },
+      { e: "🍆", n: "Баклажан" }, { e: "🫑", n: "Перец" }, { e: "🧅", n: "Лук" }
+    ],
+    family: [
+      { e: "👩", n: "Мама" }, { e: "👨", n: "Папа" }, { e: "👵", n: "Бабушка" },
+      { e: "👴", n: "Дедушка" }, { e: "👧", n: "Сестра" }, { e: "👦", n: "Брат" },
+      { e: "👩‍🦰", n: "Тётя" }, { e: "🧔", n: "Дядя" }, { e: "👶", n: "Малыш" }
+    ]
+  },
+  ar: {
+    menu: ["🔢 الأرقام", "🥕 خضروات", "👨‍👩‍👧 الأقارب"],
+    prompt: { numbers: "المس! 🔢", veg: "المس! 🥕", family: "المس! 💛" },
+    bravo: ["برافو!", "رائع!", "ممتاز!"],
+    speech: "ar-SA",
+    numberWords: ["واحد", "اثنان", "ثلاثة", "أربعة", "خمسة", "ستة", "سبعة", "ثمانية", "تسعة"],
+    veg: [
+      { e: "🥕", n: "جزر" }, { e: "🍅", n: "طماطم" }, { e: "🥔", n: "بطاطس" },
+      { e: "🥒", n: "خيار" }, { e: "🌽", n: "ذرة" }, { e: "🥦", n: "بروكلي" },
+      { e: "🍆", n: "باذنجان" }, { e: "🫑", n: "فلفل" }, { e: "🧅", n: "بصل" }
+    ],
+    family: [
+      { e: "👩", n: "ماما" }, { e: "👨", n: "بابا" }, { e: "👵", n: "الجدة" },
+      { e: "👴", n: "الجد" }, { e: "👧", n: "الأخت" }, { e: "👦", n: "الأخ" },
+      { e: "👩‍🦰", n: "الخالة" }, { e: "🧔", n: "العم" }, { e: "👶", n: "الطفل" }
+    ]
+  }
+};
+
+let lang = "ro";
+let mode = null;
+const L = () => CONTENT[lang];
+const $ = id => document.getElementById(id);
+
+/* ---------- Sunet ---------- */
+let AC = null;
+function audio() {
+  if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+  if (AC.state === "suspended") AC.resume();
+  return AC;
+}
+function tone(freq, start, dur, type = "sine", vol = 0.25) {
+  const ctx = audio();
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(0, ctx.currentTime + start);
+  g.gain.linearRampToValueAtTime(vol, ctx.currentTime + start + 0.02);
+  g.gain.linearRampToValueAtTime(0, ctx.currentTime + start + dur);
+  o.connect(g).connect(ctx.destination);
+  o.start(ctx.currentTime + start); o.stop(ctx.currentTime + start + dur + 0.05);
+}
+function playPop() { tone(660, 0, 0.12, "triangle", 0.3); tone(990, 0.05, 0.12, "triangle", 0.2); }
+function playChime() { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.35, "sine", 0.22)); }
+
+/* ---------- Voce ---------- */
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = L().speech; u.rate = 0.85; u.pitch = 1.1;
+  speechSynthesis.speak(u);
+}
+
+/* ---------- Animații de felicitare ---------- */
+const CONFETTI = ["#ff5c5c", "#ffd23f", "#3ec1ff", "#4ddf8a", "#ff9ff3", "#ffa53f"];
+function celebrate(x, y) {
+  for (let i = 0; i < 28; i++) {
+    const p = document.createElement("div");
+    p.className = "piece";
+    p.style.left = x + "px"; p.style.top = y + "px";
+    p.style.background = CONFETTI[i % CONFETTI.length];
+    p.style.setProperty("--dx", (Math.random() * 500 - 250) + "px");
+    p.style.animationDelay = (Math.random() * 0.2) + "s";
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 2000);
+  }
+  const s = document.createElement("div");
+  s.className = "star";
+  s.textContent = ["⭐", "🌟", "✨"][Math.floor(Math.random() * 3)];
+  s.style.left = (x - 30) + "px"; s.style.top = (y - 30) + "px";
+  document.body.appendChild(s);
+  setTimeout(() => s.remove(), 1300);
+}
+function bravo() {
+  const arr = L().bravo;
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+
+/* ---------- Construirea cardurilor ---------- */
+function makeCard(html, onTap) {
+  const b = document.createElement("button");
+  b.className = "card"; b.type = "button";
+  b.innerHTML = html;
+  b.addEventListener("pointerdown", e => {
+    const r = b.getBoundingClientRect();
+    onTap(r.left + r.width / 2, r.top + r.height / 2);
+  });
+  return b;
+}
+
+function showGame(which) {
+  mode = which;
+  $("menu").classList.add("hidden");
+  $("gameView").classList.remove("hidden");
+  $("homeBtn").classList.remove("hidden");
+  const grid = $("grid"); grid.innerHTML = "";
+  $("feedback").textContent = L().prompt[which];
+
+  if (which === "numbers") {
+    L().numberWords.forEach((word, i) => {
+      const n = i + 1;
+      const dots = Array(n).fill(DOT).map(d => `<span>${d}</span>`).join("");
+      const card = makeCard(
+        `<span class="digit">${n}</span><span class="dots">${dots}</span>`,
+        (x, y) => { playPop(); speak(word); $("feedback").textContent = n + " = " + word + " ⭐"; celebrate(x, y); }
+      );
+      grid.appendChild(card);
+    });
+  } else {
+    const list = which === "veg" ? L().veg : L().family;
+    list.forEach(item => {
+      const card = makeCard(
+        `<span class="emoji">${item.e}</span><span class="label">${item.n}</span>`,
+        (x, y) => { playPop(); speak(item.n); $("feedback").textContent = item.e + " " + item.n + " ⭐"; celebrate(x, y); }
+      );
+      grid.appendChild(card);
+    });
+  }
+}
+
+/* ---------- Ecrane și limbă ---------- */
+function showMenu() {
+  mode = null;
+  $("gameView").classList.add("hidden");
+  $("homeBtn").classList.add("hidden");
+  $("menu").classList.remove("hidden");
+  speechSynthesis && speechSynthesis.cancel();
+}
+
+function setLanguage(code) {
+  lang = code;
+  document.documentElement.lang = code;
+  document.documentElement.dir = code === "ar" ? "rtl" : "ltr";
+  document.querySelectorAll(".langs button").forEach(b => b.classList.toggle("active", b.dataset.lang === code));
+  const m = L().menu;
+  $("btnNumbers").textContent = m[0];
+  $("btnVeg").textContent = m[1];
+  $("btnFamily").textContent = m[2];
+  if (mode) showGame(mode);
+}
+
+/* ---------- Evenimente ---------- */
+document.querySelectorAll(".langs button").forEach(b => {
+  b.addEventListener("click", () => setLanguage(b.dataset.lang));
+});
+$("btnNumbers").addEventListener("click", () => showGame("numbers"));
+$("btnVeg").addEventListener("click", () => showGame("veg"));
+$("btnFamily").addEventListener("click", () => showGame("family"));
+$("homeBtn").addEventListener("click", showMenu);
+document.addEventListener("dblclick", e => e.preventDefault());
+
+setLanguage("ro");
+</script>
+</body>
+</html>

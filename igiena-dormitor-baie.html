@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Jocul celor mici</title>
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; }
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  background: linear-gradient(#e8f7ff, #fff7e8);
+  overflow: hidden;
+  user-select: none; -webkit-user-select: none;
+  touch-action: manipulation;
+}
+#app { height: 100%; display: flex; flex-direction: column; align-items: center; padding: 12px; gap: 12px; }
+
+.topbar { display: flex; gap: 12px; width: 100%; max-width: 760px; align-items: stretch; }
+.home {
+  width: 110px; height: 90px; font-size: 52px; border: none; border-radius: 28px;
+  background: #fff; box-shadow: 0 6px 0 #d9d9d9; cursor: pointer; flex: none;
+}
+.langs { display: flex; gap: 12px; flex: 1; }
+.langs button {
+  flex: 1; height: 90px; font-size: 48px; border: none; border-radius: 28px;
+  background: #fff; box-shadow: 0 6px 0 #d9d9d9; cursor: pointer;
+}
+.langs button.active { background: #ffcc66; box-shadow: 0 6px 0 #e0a030; }
+
+#menu {
+  flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 22px;
+  width: 100%; max-width: 640px;
+}
+.big {
+  height: 150px; font-size: 48px; font-weight: bold; border: none; border-radius: 36px;
+  color: #333; cursor: pointer; transition: transform .1s; box-shadow: 0 10px 0 rgba(0,0,0,.12);
+}
+.big:active { transform: scale(0.96); }
+.big.hygiene { background: #c8f2d6; }
+.big.bedroom { background: #d6e4ff; }
+.big.bathroom { background: #ffe0a3; }
+
+#gameView { flex: 1; min-height: 0; width: 100%; max-width: 760px; display: flex; flex-direction: column; gap: 12px; }
+#grid {
+  flex: 1; min-height: 0; display: grid;
+  grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 14px;
+}
+.card {
+  border: none; border-radius: 32px; background: #fff; min-height: 0; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  cursor: pointer; box-shadow: 0 8px 0 #e6e6e6; transition: transform .1s;
+  color: #333; font-weight: bold; padding: 6px; overflow: hidden;
+  font-size: min(5vh, 6vw);
+}
+.card:active { transform: scale(0.94); }
+.card .emoji { font-size: min(16vh, 16vw); line-height: 1.1; }
+.card .label { display: block; width: 100%; text-align: center; line-height: 1.1; overflow-wrap: anywhere; hyphens: auto; }
+
+#feedback {
+  width: 100%; min-height: 70px; background: #fff; border-radius: 28px;
+  font-size: min(6vh, 36px); font-weight: bold; color: #444;
+  display: flex; align-items: center; justify-content: center; padding: 10px;
+}
+
+.piece {
+  position: fixed; width: 14px; height: 14px; border-radius: 3px; pointer-events: none; z-index: 50;
+  animation: fall 1.6s ease-in forwards;
+}
+@keyframes fall { to { transform: translate(var(--dx), 110vh) rotate(720deg); opacity: 0; } }
+.star {
+  position: fixed; font-size: 60px; pointer-events: none; z-index: 60;
+  animation: starUp 1.2s ease-out forwards;
+}
+@keyframes starUp { from { transform: scale(.3); opacity: 1; } to { transform: translateY(-160px) scale(1.4); opacity: 0; } }
+.hidden { display: none !important; }
+
+/* Limbi: două rânduri compacte */
+button { font-family: inherit; }
+body { font-family: Arial, "Noto Sans SC", "Noto Sans Arabic", "Noto Sans Cyrillic", "Microsoft YaHei", "Segoe UI", Helvetica, sans-serif; }
+.topbar { align-items: center; }
+.home { height: 112px; }
+.langs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; flex: 1; }
+.langs button { height: 52px; font-size: 28px; border-radius: 18px; box-shadow: 0 4px 0 #d9d9d9; padding: 0; }
+.langs button.active { box-shadow: 0 4px 0 #e0a030; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <button class="home hidden" id="homeBtn" aria-label="Home">🏠</button>
+    <div class="langs">
+      <button data-lang="ro" class="active" aria-label="Română">🇷🇴</button>
+      <button data-lang="en" aria-label="English">🇬🇧</button>
+      <button data-lang="de" aria-label="Deutsch">🇩🇪</button>
+      <button data-lang="zh" aria-label="中文">🇨🇳</button>
+      <button data-lang="ru" aria-label="Русский">🇷🇺</button>
+      <button data-lang="ar" aria-label="العربية">🇸🇦</button>
+    </div>
+  </div>
+
+  <div id="menu">
+    <button class="big hygiene" id="btnHygiene"></button>
+    <button class="big bedroom" id="btnBedroom"></button>
+    <button class="big bathroom" id="btnBathroom"></button>
+  </div>
+
+  <div id="gameView" class="hidden">
+    <div id="grid"></div>
+    <div id="feedback" aria-live="polite"></div>
+  </div>
+</div>
+
+<script>
+const CONTENT = {
+  ro: {
+    menu: ["🪥 Igienă", "🛏️ Dormitor", "🛁 Baie"],
+    prompt: { hygiene: "Atinge un obiect de igienă! 🪥", bedroom: "Atinge un obiect din dormitor! 🛏️", bathroom: "Atinge un obiect din baie! 🛁" },
+    bravo: ["Bravo!", "Super!", "Minunat!"],
+    speech: "ro-RO",
+    hygiene: [
+      { e: "🪥", n: "Periuță de dinți" }, { e: "🧼", n: "Săpun" }, { e: "🧴", n: "Șampon" },
+      { e: "🧽", n: "Burete" }, { e: "🧻", n: "Hârtie" }, { e: "🪮", n: "Pieptăn" },
+      { e: "🫧", n: "Spumă" }, { e: "💅", n: "Unghii" }, { e: "🩹", n: "Plasture" }
+    ],
+    bedroom: [
+      { e: "🛏️", n: "Pat" }, { e: "🌙", n: "Noapte" }, { e: "😴", n: "Somn" },
+      { e: "💡", n: "Lampă" }, { e: "🗄️", n: "Dulap" }, { e: "📖", n: "Carte" },
+      { e: "🧸", n: "Jucărie" }, { e: "🪟", n: "Fereastră" }, { e: "🪆", n: "Păpușă" }
+    ],
+    bathroom: [
+      { e: "🛁", n: "Cadă" }, { e: "🚿", n: "Duș" }, { e: "🚽", n: "Toaletă" },
+      { e: "🪞", n: "Oglindă" }, { e: "🚰", n: "Chiuvetă" }, { e: "🪠", n: "Desfundător" },
+      { e: "🛀", n: "Baie" }, { e: "🧺", n: "Coș de rufe" }, { e: "🧼", n: "Săpun" }
+    ]
+  },
+  en: {
+    menu: ["🪥 Hygiene", "🛏️ Bedroom", "🛁 Bathroom"],
+    prompt: { hygiene: "Touch a hygiene item! 🪥", bedroom: "Touch a bedroom item! 🛏️", bathroom: "Touch a bathroom item! 🛁" },
+    bravo: ["Great!", "Super!", "Wonderful!"],
+    speech: "en-US",
+    hygiene: [
+      { e: "🪥", n: "Toothbrush" }, { e: "🧼", n: "Soap" }, { e: "🧴", n: "Shampoo" },
+      { e: "🧽", n: "Sponge" }, { e: "🧻", n: "Toilet paper" }, { e: "🪮", n: "Comb" },
+      { e: "🫧", n: "Foam" }, { e: "💅", n: "Nails" }, { e: "🩹", n: "Plaster" }
+    ],
+    bedroom: [
+      { e: "🛏️", n: "Bed" }, { e: "🌙", n: "Night" }, { e: "😴", n: "Sleep" },
+      { e: "💡", n: "Lamp" }, { e: "🗄️", n: "Wardrobe" }, { e: "📖", n: "Book" },
+      { e: "🧸", n: "Teddy" }, { e: "🪟", n: "Window" }, { e: "🪆", n: "Doll" }
+    ],
+    bathroom: [
+      { e: "🛁", n: "Bathtub" }, { e: "🚿", n: "Shower" }, { e: "🚽", n: "Toilet" },
+      { e: "🪞", n: "Mirror" }, { e: "🚰", n: "Sink" }, { e: "🪠", n: "Plunger" },
+      { e: "🛀", n: "Bath" }, { e: "🧺", n: "Laundry basket" }, { e: "🧼", n: "Soap" }
+    ]
+  },
+  de: {
+    menu: ["🪥 Hygiene", "🛏️ Schlafzimmer", "🛁 Badezimmer"],
+    prompt: { hygiene: "Berühre einen Hygieneartikel! 🪥", bedroom: "Berühre etwas aus dem Schlafzimmer! 🛏️", bathroom: "Berühre etwas aus dem Badezimmer! 🛁" },
+    bravo: ["Toll!", "Super!", "Prima!"],
+    speech: "de-DE",
+    hygiene: [
+      { e: "🪥", n: "Zahnbürste" }, { e: "🧼", n: "Seife" }, { e: "🧴", n: "Shampoo" },
+      { e: "🧽", n: "Schwamm" }, { e: "🧻", n: "Toilettenpapier" }, { e: "🪮", n: "Kamm" },
+      { e: "🫧", n: "Schaum" }, { e: "💅", n: "Nägel" }, { e: "🩹", n: "Pflaster" }
+    ],
+    bedroom: [
+      { e: "🛏️", n: "Bett" }, { e: "🌙", n: "Nacht" }, { e: "😴", n: "Schlaf" },
+      { e: "💡", n: "Lampe" }, { e: "🗄️", n: "Schrank" }, { e: "📖", n: "Buch" },
+      { e: "🧸", n: "Teddy" }, { e: "🪟", n: "Fenster" }, { e: "🪆", n: "Puppe" }
+    ],
+    bathroom: [
+      { e: "🛁", n: "Badewanne" }, { e: "🚿", n: "Dusche" }, { e: "🚽", n: "Toilette" },
+      { e: "🪞", n: "Spiegel" }, { e: "🚰", n: "Waschbecken" }, { e: "🪠", n: "Pümpel" },
+      { e: "🛀", n: "Bad" }, { e: "🧺", n: "Wäschekorb" }, { e: "🧼", n: "Seife" }
+    ]
+  },
+  zh: {
+    menu: ["🪥 卫生", "🛏️ 卧室", "🛁 浴室"],
+    prompt: { hygiene: "点一点！ 🪥", bedroom: "点一点！ 🛏️", bathroom: "点一点！ 🛁" },
+    bravo: ["棒极了！", "太好了！", "真棒！"],
+    speech: "zh-CN",
+    hygiene: [
+      { e: "🪥", n: "牙刷" }, { e: "🧼", n: "肥皂" }, { e: "🧴", n: "洗发水" },
+      { e: "🧽", n: "海绵" }, { e: "🧻", n: "纸" }, { e: "🪮", n: "梳子" },
+      { e: "🫧", n: "泡沫" }, { e: "💅", n: "指甲" }, { e: "🩹", n: "创可贴" }
+    ],
+    bedroom: [
+      { e: "🛏️", n: "床" }, { e: "🌙", n: "夜晚" }, { e: "😴", n: "睡觉" },
+      { e: "💡", n: "台灯" }, { e: "🗄️", n: "衣柜" }, { e: "📖", n: "书" },
+      { e: "🧸", n: "玩具" }, { e: "🪟", n: "窗户" }, { e: "🪆", n: "娃娃" }
+    ],
+    bathroom: [
+      { e: "🛁", n: "浴缸" }, { e: "🚿", n: "淋浴" }, { e: "🚽", n: "马桶" },
+      { e: "🪞", n: "镜子" }, { e: "🚰", n: "水槽" }, { e: "🪠", n: "通管器" },
+      { e: "🛀", n: "浴室" }, { e: "🧺", n: "洗衣篮" }, { e: "🧼", n: "肥皂" }
+    ]
+  },
+  ru: {
+    menu: ["🪥 Гигиена", "🛏️ Спальня", "🛁 Ванная"],
+    prompt: { hygiene: "Коснись! 🪥", bedroom: "Коснись! 🛏️", bathroom: "Коснись! 🛁" },
+    bravo: ["Браво!", "Супер!", "Отлично!"],
+    speech: "ru-RU",
+    hygiene: [
+      { e: "🪥", n: "Зубная щётка" }, { e: "🧼", n: "Мыло" }, { e: "🧴", n: "Шампунь" },
+      { e: "🧽", n: "Губка" }, { e: "🧻", n: "Бумага" }, { e: "🪮", n: "Расчёска" },
+      { e: "🫧", n: "Пена" }, { e: "💅", n: "Ногти" }, { e: "🩹", n: "Пластырь" }
+    ],
+    bedroom: [
+      { e: "🛏️", n: "Кровать" }, { e: "🌙", n: "Ночь" }, { e: "😴", n: "Сон" },
+      { e: "💡", n: "Лампа" }, { e: "🗄️", n: "Шкаф" }, { e: "📖", n: "Книга" },
+      { e: "🧸", n: "Игрушка" }, { e: "🪟", n: "Окно" }, { e: "🪆", n: "Кукла" }
+    ],
+    bathroom: [
+      { e: "🛁", n: "Ванна" }, { e: "🚿", n: "Душ" }, { e: "🚽", n: "Унитаз" },
+      { e: "🪞", n: "Зеркало" }, { e: "🚰", n: "Раковина" }, { e: "🪠", n: "Вантуз" },
+      { e: "🛀", n: "Ванная" }, { e: "🧺", n: "Корзина для белья" }, { e: "🧼", n: "Мыло" }
+    ]
+  },
+  ar: {
+    menu: ["🪥 النظافة", "🛏️ غرفة النوم", "🛁 الحمام"],
+    prompt: { hygiene: "المس! 🪥", bedroom: "المس! 🛏️", bathroom: "المس! 🛁" },
+    bravo: ["برافو!", "رائع!", "ممتاز!"],
+    speech: "ar-SA",
+    hygiene: [
+      { e: "🪥", n: "فرشاة أسنان" }, { e: "🧼", n: "صابون" }, { e: "🧴", n: "شامبو" },
+      { e: "🧽", n: "إسفنجة" }, { e: "🧻", n: "ورق" }, { e: "🪮", n: "مشط" },
+      { e: "🫧", n: "رغوة" }, { e: "💅", n: "أظافر" }, { e: "🩹", n: "لاصقة طبية" }
+    ],
+    bedroom: [
+      { e: "🛏️", n: "سرير" }, { e: "🌙", n: "ليل" }, { e: "😴", n: "نوم" },
+      { e: "💡", n: "مصباح" }, { e: "🗄️", n: "خزانة" }, { e: "📖", n: "كتاب" },
+      { e: "🧸", n: "لعبة" }, { e: "🪟", n: "نافذة" }, { e: "🪆", n: "دمية" }
+    ],
+    bathroom: [
+      { e: "🛁", n: "حوض استحمام" }, { e: "🚿", n: "دش" }, { e: "🚽", n: "مرحاض" },
+      { e: "🪞", n: "مرآة" }, { e: "🚰", n: "حوض" }, { e: "🪠", n: "ممسحة السباك" },
+      { e: "🛀", n: "حمّام" }, { e: "🧺", n: "سلة الغسيل" }, { e: "🧼", n: "صابون" }
+    ]
+  }
+};
+
+let lang = "ro";
+let mode = null;
+const L = () => CONTENT[lang];
+const $ = id => document.getElementById(id);
+
+let AC = null;
+function audio() {
+  if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+  if (AC.state === "suspended") AC.resume();
+  return AC;
+}
+function tone(freq, start, dur, type = "sine", vol = 0.25) {
+  const ctx = audio();
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(0, ctx.currentTime + start);
+  g.gain.linearRampToValueAtTime(vol, ctx.currentTime + start + 0.02);
+  g.gain.linearRampToValueAtTime(0, ctx.currentTime + start + dur);
+  o.connect(g).connect(ctx.destination);
+  o.start(ctx.currentTime + start); o.stop(ctx.currentTime + start + dur + 0.05);
+}
+function playPop() { tone(660, 0, 0.12, "triangle", 0.3); tone(990, 0.05, 0.12, "triangle", 0.2); }
+
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = L().speech; u.rate = 0.85; u.pitch = 1.1;
+  speechSynthesis.speak(u);
+}
+
+const CONFETTI = ["#ff5c5c", "#ffd23f", "#3ec1ff", "#4ddf8a", "#ff9ff3", "#ffa53f"];
+function celebrate(x, y) {
+  for (let i = 0; i < 28; i++) {
+    const p = document.createElement("div");
+    p.className = "piece";
+    p.style.left = x + "px"; p.style.top = y + "px";
+    p.style.background = CONFETTI[i % CONFETTI.length];
+    p.style.setProperty("--dx", (Math.random() * 500 - 250) + "px");
+    p.style.animationDelay = (Math.random() * 0.2) + "s";
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 2000);
+  }
+  const s = document.createElement("div");
+  s.className = "star";
+  s.textContent = ["⭐", "🌟", "✨"][Math.floor(Math.random() * 3)];
+  s.style.left = (x - 30) + "px"; s.style.top = (y - 30) + "px";
+  document.body.appendChild(s);
+  setTimeout(() => s.remove(), 1300);
+}
+
+function showGame(which) {
+  mode = which;
+  $("menu").classList.add("hidden");
+  $("gameView").classList.remove("hidden");
+  $("homeBtn").classList.remove("hidden");
+  $("feedback").textContent = L().prompt[which];
+  const grid = $("grid"); grid.innerHTML = "";
+
+  L()[which].forEach(item => {
+    const b = document.createElement("button");
+    b.className = "card"; b.type = "button";
+    b.innerHTML = `<span class="emoji">${item.e}</span><span class="label">${item.n}</span>`;
+    b.addEventListener("pointerdown", () => {
+      const r = b.getBoundingClientRect();
+      playPop();
+      speak(item.n);
+      $("feedback").textContent = item.e + " " + item.n + " ⭐";
+      celebrate(r.left + r.width / 2, r.top + r.height / 2);
+    });
+    grid.appendChild(b);
+  });
+  requestAnimationFrame(fitLabels);
+}
+
+function fitLabels() {
+  document.querySelectorAll("#grid .card").forEach(card => {
+    const label = card.querySelector(".label");
+    const maxH = card.clientHeight * 0.28;
+    let size = Math.max(12, Math.min(card.clientHeight * 0.16, 64));
+    label.style.fontSize = size + "px";
+    while ((label.scrollHeight > maxH || label.scrollWidth > card.clientWidth - 12) && size > 10) {
+      size -= 1;
+      label.style.fontSize = size + "px";
+    }
+  });
+}
+window.addEventListener("resize", fitLabels);
+
+function showMenu() {
+  mode = null;
+  $("gameView").classList.add("hidden");
+  $("homeBtn").classList.add("hidden");
+  $("menu").classList.remove("hidden");
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+}
+
+function setLanguage(code) {
+  lang = code;
+  document.documentElement.lang = code;
+  document.documentElement.dir = code === "ar" ? "rtl" : "ltr";
+  document.querySelectorAll(".langs button").forEach(b => b.classList.toggle("active", b.dataset.lang === code));
+  const m = L().menu;
+  $("btnHygiene").textContent = m[0];
+  $("btnBedroom").textContent = m[1];
+  $("btnBathroom").textContent = m[2];
+  if (mode) showGame(mode);
+}
+
+document.querySelectorAll(".langs button").forEach(b => {
+  b.addEventListener("click", () => setLanguage(b.dataset.lang));
+});
+$("btnHygiene").addEventListener("click", () => showGame("hygiene"));
+$("btnBedroom").addEventListener("click", () => showGame("bedroom"));
+$("btnBathroom").addEventListener("click", () => showGame("bathroom"));
+$("homeBtn").addEventListener("click", showMenu);
+document.addEventListener("dblclick", e => e.preventDefault());
+
+setLanguage("ro");
+</script>
+</body>
+</html>

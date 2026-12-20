@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>KinderLingo</title>
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --bar: #ffffff;
+      --ink: #1f2937;
+      --muted: #6b7280;
+      --accent: #4f46e5;
+      --border: #e5e7eb;
+      --btn: #f3f4f6;
+      --btn-hover: #e9eaee;
+      --radius: 10px;
+      --shadow: 0 1px 2px rgba(0,0,0,.06), 0 4px 12px rgba(0,0,0,.04);
+      --ro: #1d4ed8;
+      --en: #15803d;
+      --de: #b45309;
+      --zh: #dc2626;
+      --ru: #0f766e;
+      --ar: #7c3aed;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: var(--ink);
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      min-height: 100dvh;
+      overflow: hidden;
+    }
+    header {
+      background: var(--bar);
+      border-bottom: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      padding: 8px 10px;
+      padding-top: calc(8px + env(safe-area-inset-top, 0px));
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      z-index: 20;
+      position: relative;
+    }
+    .nav-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--btn);
+      color: var(--ink);
+      padding: 10px 14px;
+      border-radius: var(--radius);
+      font-size: 20px;
+      line-height: 1;
+      cursor: pointer;
+      min-height: 44px;
+      min-width: 48px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background .15s, transform .02s;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+      flex: 0 0 auto;
+      align-self: stretch;
+    }
+    .nav-btn:hover { background: var(--btn-hover); }
+    .nav-btn:active { transform: translateY(1px); }
+    .nav-btn:disabled { opacity: .45; cursor: default; transform: none; }
+    .nav-btn:focus-visible,
+    .dropdown-btn:focus-visible,
+    .dropdown-item:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Custom dropdown */
+    .dropdown {
+      flex: 1 1 0;
+      min-width: 0;
+      position: relative;
+    }
+    .dropdown-btn {
+      appearance: none;
+      width: 100%;
+      min-height: 44px;
+      padding: 8px 36px 8px 10px;
+      font-size: 14px;
+      line-height: 1.45;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: #fff;
+      color: var(--ink);
+      cursor: pointer;
+      text-align: left;
+      position: relative;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .dropdown-btn:hover { background: #fafafa; }
+    .dropdown-caret {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--muted);
+      font-size: 14px;
+      pointer-events: none;
+    }
+    .dropdown.open .dropdown-caret { transform: translateY(-50%) rotate(180deg); }
+    .dropdown-label {
+      display: block;
+      white-space: normal;
+      word-break: break-word;
+    }
+    .dropdown-list {
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      right: 0;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(0,0,0,.12);
+      max-height: min(60vh, 420px);
+      overflow-y: auto;
+      padding: 4px;
+      z-index: 50;
+    }
+    .dropdown-list[hidden] { display: none !important; }
+    .dropdown-item {
+      display: block;
+      width: 100%;
+      padding: 10px 10px;
+      border: 0;
+      background: transparent;
+      border-radius: 8px;
+      text-align: left;
+      font-size: 14px;
+      line-height: 1.45;
+      cursor: pointer;
+      color: var(--ink);
+      font-family: inherit;
+      touch-action: manipulation;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .dropdown-item:hover { background: #f5f5ff; }
+    .dropdown-item[aria-selected="true"] {
+      background: #eef2ff;
+      box-shadow: inset 3px 0 0 var(--accent);
+    }
+    .dropdown-item .lbl { display: block; white-space: normal; word-break: break-word; }
+
+    /* Language colors */
+    .l-ro { color: var(--ro); }
+    .l-en { color: var(--en); }
+    .l-de { color: var(--de); }
+    .l-zh { color: var(--zh); }
+    .l-ru { color: var(--ru); }
+    .l-ar { color: var(--ar); }
+    .sep { color: #9ca3af; padding: 0 4px; }
+    .l-ro, .l-en, .l-de, .l-zh, .l-ru, .l-ar { unicode-bidi: isolate; }
+
+    .viewer {
+      flex: 1 1 auto;
+      min-height: 0;
+      position: relative;
+      background: #fff;
+    }
+    iframe {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      border: 0;
+      background: #fff;
+    }
+    .status {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 16px;
+    }
+    .status.show { display: flex; }
+
+    @media (max-width: 700px) {
+      .dropdown-btn { font-size: 13px; padding: 8px 32px 8px 8px; }
+      .dropdown-item { font-size: 13px; }
+      .nav-btn { min-width: 44px; padding: 10px 10px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <button id="prevBtn" type="button" class="nav-btn" aria-label="Anterior" title="Anterior">&#9664;</button>
+    <div class="dropdown" id="dropdown">
+      <button type="button" id="dropdownBtn" class="dropdown-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Alege pagina">
+        <span id="dropdownLabel" class="dropdown-label"></span>
+        <span class="dropdown-caret">&#9662;</span>
+      </button>
+      <div id="dropdownList" class="dropdown-list" role="listbox" hidden></div>
+    </div>
+    <button id="nextBtn" type="button" class="nav-btn" aria-label="Următor" title="Următor">&#9654;</button>
+  </header>
+
+  <main class="viewer">
+    <div class="status" id="status"></div>
+    <iframe id="frame" name="pageFrame" title="Conținut pagină"></iframe>
+  </main>
+
+  <script>
+    (function () {
+      const PAGES = [
+        "animale-culori-baloane.html",
+        "animale-salbatice-marine-polare.html",
+        "animale-utilaje-recolte.html",
+        "corp-haine-incaltaminte.html",
+        "culori-amestecare-potrivire-curcubeu.html",
+        "emotii-expresii-gesturi.html",
+        "forme-jucarii-obiecte.html",
+        "fructe-flori-copaci.html",
+        "igiena-dormitor-baie.html",
+        "instrumente-sunete-note.html",
+        "masini-avioane-trenuri.html",
+        "meserii-unelte-echipamente.html",
+        "mingii-actiuni-loc-de-joaca.html",
+        "numere-legume-rude.html",
+        "semne-cladiri-vehicule.html",
+        "soare-nori-bicicleta.html",
+        "vesela-bauturi-alimente.html",
+        "vremea-insecte-pasari.html"
+      ];
+
+      const frame = document.getElementById('frame');
+      const dropdown = document.getElementById('dropdown');
+      const dropdownBtn = document.getElementById('dropdownBtn');
+      const dropdownLabel = document.getElementById('dropdownLabel');
+      const dropdownList = document.getElementById('dropdownList');
+      const prevBtn = document.getElementById('prevBtn');
+      const nextBtn = document.getElementById('nextBtn');
+      const status = document.getElementById('status');
+      const STORAGE_KEY = 'jocul-celor-mici:lastPage';
+
+      const LABELS = {
+        "animale-culori-baloane.html": {
+          ro: "Animale, culori, baloane",
+          en: "Animals, colors, balloons",
+          de: "Tiere, Farben, Luftballons",
+          zh: "动物、颜色、气球",
+          ru: "Животные, цвета, шарики",
+          ar: "حيوانات، ألوان، بالونات"
+        },
+        "animale-salbatice-marine-polare.html": {
+          ro: "Animale sălbatice, marine, polare",
+          en: "Wild, sea, polar animals",
+          de: "Wilde, Meeres-, Polartiere",
+          zh: "野生、海洋、极地动物",
+          ru: "Дикие, морские, полярные животные",
+          ar: "حيوانات برية وبحرية وقطبية"
+        },
+        "animale-utilaje-recolte.html": {
+          ro: "Animale, utilaje, recolte",
+          en: "Animals, machines, harvest",
+          de: "Tiere, Maschinen, Ernte",
+          zh: "动物、机械、收获",
+          ru: "Животные, техника, урожай",
+          ar: "حيوانات، آلات، محاصيل"
+        },
+        "corp-haine-incaltaminte.html": {
+          ro: "Corp, haine, încălțăminte",
+          en: "Body, clothes, shoes",
+          de: "Körper, Kleidung, Schuhe",
+          zh: "身体、衣服、鞋子",
+          ru: "Тело, одежда, обувь",
+          ar: "جسم، ملابس، أحذية"
+        },
+        "culori-amestecare-potrivire-curcubeu.html": {
+          ro: "Culori, amestecare, potrivire, curcubeu",
+          en: "Colors, mixing, matching, rainbow",
+          de: "Farben, Mischen, Zuordnen, Regenbogen",
+          zh: "颜色、混合、配对、彩虹",
+          ru: "Цвета, смешивание, подбор, радуга",
+          ar: "ألوان، خلط، مطابقة، قوس قزح"
+        },
+        "emotii-expresii-gesturi.html": {
+          ro: "Emoții, expresii, gesturi",
+          en: "Emotions, expressions, gestures",
+          de: "Emotionen, Ausdrücke, Gesten",
+          zh: "情绪、表情、手势",
+          ru: "Эмоции, выражения, жесты",
+          ar: "مشاعر، تعابير، إيماءات"
+        },
+        "forme-jucarii-obiecte.html": {
+          ro: "Forme, jucării, obiecte",
+          en: "Shapes, toys, objects",
+          de: "Formen, Spielzeug, Gegenstände",
+          zh: "形状、玩具、物品",
+          ru: "Формы, игрушки, предметы",
+          ar: "أشكال، ألعاب، أشياء"
+        },
+        "fructe-flori-copaci.html": {
+          ro: "Fructe, flori, copaci",
+          en: "Fruits, flowers, trees",
+          de: "Früchte, Blumen, Bäume",
+          zh: "水果、花朵、树木",
+          ru: "Фрукты, цветы, деревья",
+          ar: "فواكه، زهور، أشجار"
+        },
+        "igiena-dormitor-baie.html": {
+          ro: "Igienă, dormitor, baie",
+          en: "Hygiene, bedroom, bathroom",
+          de: "Hygiene, Schlafzimmer, Badezimmer",
+          zh: "卫生、卧室、浴室",
+          ru: "Гигиена, спальня, ванная",
+          ar: "نظافة، غرفة نوم، حمام"
+        },
+        "instrumente-sunete-note.html": {
+          ro: "Instrumente, sunete, note",
+          en: "Instruments, sounds, notes",
+          de: "Instrumente, Klänge, Noten",
+          zh: "乐器、声音、音符",
+          ru: "Инструменты, звуки, ноты",
+          ar: "آلات، أصوات، نوتات"
+        },
+        "masini-avioane-trenuri.html": {
+          ro: "Mașini, avioane, trenuri",
+          en: "Cars, planes, trains",
+          de: "Autos, Flugzeuge, Züge",
+          zh: "汽车、飞机、火车",
+          ru: "Машины, самолёты, поезда",
+          ar: "سيارات، طائرات، قطارات"
+        },
+        "meserii-unelte-echipamente.html": {
+          ro: "Meserii, unelte, echipamente",
+          en: "Jobs, tools, equipment",
+          de: "Berufe, Werkzeuge, Ausrüstung",
+          zh: "职业、工具、设备",
+          ru: "Профессии, инструменты, оборудование",
+          ar: "مهن، أدوات، معدات"
+        },
+        "mingii-actiuni-loc-de-joaca.html": {
+          ro: "Mingii, acțiuni, loc de joacă",
+          en: "Balls, actions, playground",
+          de: "Bälle, Aktionen, Spielplatz",
+          zh: "球类、动作、游乐场",
+          ru: "Мячи, действия, площадка",
+          ar: "كرات، أفعال، ملعب"
+        },
+        "numere-legume-rude.html": {
+          ro: "Numere, legume, rude",
+          en: "Numbers, vegetables, relatives",
+          de: "Zahlen, Gemüse, Verwandte",
+          zh: "数字、蔬菜、亲属",
+          ru: "Числа, овощи, родственники",
+          ar: "أرقام، خضروات، أقارب"
+        },
+        "semne-cladiri-vehicule.html": {
+          ro: "Semne, clădiri, vehicule",
+          en: "Signs, buildings, vehicles",
+          de: "Schilder, Gebäude, Fahrzeuge",
+          zh: "标志、建筑、车辆",
+          ru: "Знаки, здания, транспорт",
+          ar: "إشارات، مبانٍ، مركبات"
+        },
+        "soare-nori-bicicleta.html": {
+          ro: "Soare, nori, bicicletă",
+          en: "Sun, clouds, bicycle",
+          de: "Sonne, Wolken, Fahrrad",
+          zh: "太阳、云朵、自行车",
+          ru: "Солнце, облака, велосипед",
+          ar: "شمس، غيوم، دراجة"
+        },
+        "vesela-bauturi-alimente.html": {
+          ro: "Veselă, băuturi, alimente",
+          en: "Dishes, drinks, food",
+          de: "Geschirr, Getränke, Lebensmittel",
+          zh: "餐具、饮料、食物",
+          ru: "Посуда, напитки, еда",
+          ar: "أطباق، مشروبات، طعام"
+        },
+        "vremea-insecte-pasari.html": {
+          ro: "Vremea, insecte, păsări",
+          en: "Weather, insects, birds",
+          de: "Wetter, Insekten, Vögel",
+          zh: "天气、昆虫、鸟类",
+          ru: "Погода, насекомые, птицы",
+          ar: "طقس، حشرات، طيور"
+        }
+      };
+
+      const LANGS = [
+        { key: "ro", cls: "l-ro" },
+        { key: "en", cls: "l-en" },
+        { key: "de", cls: "l-de" },
+        { key: "zh", cls: "l-zh" },
+        { key: "ru", cls: "l-ru" },
+        { key: "ar", cls: "l-ar" }
+      ];
+
+      let pages = [];
+      let index = 0;
+
+      function escapeHtml(s) {
+        return String(s).replace(/[&<>"]/g, ch => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'
+        }[ch]));
+      }
+
+      function niceName(file) {
+        const base = file.replace(/\.html?$/i, '');
+        return base
+          .replace(/[-_]+/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim()
+          .replace(/\b\p{L}/gu, c => c.toUpperCase());
+      }
+
+      function getLabelParts(file) {
+        const t = LABELS[file];
+        if (t) {
+          return LANGS.map(l => ({ cls: l.cls, text: t[l.key] || '' })).filter(p => p.text);
+        }
+        return [{ cls: 'l-ro', text: niceName(file) }];
+      }
+
+      function renderLabelHTML(file) {
+        const parts = getLabelParts(file);
+        return parts.map((p, i) => {
+          const sep = i > 0 ? '<span class="sep">/</span>' : '';
+          return sep + '<span class="' + p.cls + '" dir="auto">' + escapeHtml(p.text) + '</span>';
+        }).join('');
+      }
+
+      function showStatus(msg) {
+        status.textContent = msg;
+        status.classList.add('show');
+        frame.style.display = 'none';
+      }
+
+      function hideStatus() {
+        status.classList.remove('show');
+        frame.style.display = 'block';
+      }
+
+      function buildList() {
+        dropdownList.innerHTML = '';
+        pages.forEach((file, i) => {
+          const item = document.createElement('button');
+          item.type = 'button';
+          item.className = 'dropdown-item';
+          item.setAttribute('role', 'option');
+          item.dataset.index = String(i);
+          item.innerHTML = '<span class="lbl">' + renderLabelHTML(file) + '</span>';
+          item.addEventListener('click', () => {
+            showPage(i, true);
+            closeDropdown();
+            dropdownBtn.focus();
+          });
+          dropdownList.appendChild(item);
+        });
+      }
+
+      function updateUI() {
+        if (pages.length === 0) {
+          dropdownLabel.textContent = '';
+          prevBtn.disabled = true;
+          nextBtn.disabled = true;
+          return;
+        }
+        dropdownLabel.innerHTML = renderLabelHTML(pages[index]);
+        prevBtn.disabled = index <= 0;
+        nextBtn.disabled = index >= pages.length - 1;
+        const items = dropdownList.querySelectorAll('.dropdown-item');
+        items.forEach((el, i) => {
+          el.setAttribute('aria-selected', i === index ? 'true' : 'false');
+        });
+      }
+
+      function openDropdown() {
+        if (pages.length === 0) return;
+        dropdownList.hidden = false;
+        dropdown.classList.add('open');
+        dropdownBtn.setAttribute('aria-expanded', 'true');
+        const selected = dropdownList.querySelector('[aria-selected="true"]');
+        if (selected) {
+          selected.scrollIntoView({ block: 'nearest' });
+        }
+      }
+
+      function closeDropdown() {
+        dropdownList.hidden = true;
+        dropdown.classList.remove('open');
+        dropdownBtn.setAttribute('aria-expanded', 'false');
+      }
+
+      function toggleDropdown() {
+        if (dropdownList.hidden) openDropdown();
+        else closeDropdown();
+      }
+
+      function showPage(i, pushHash) {
+        if (pages.length === 0) return;
+        index = Math.max(0, Math.min(i, pages.length - 1));
+        const file = pages[index];
+        frame.src = encodeURI(file);
+        hideStatus();
+        updateUI();
+        try { localStorage.setItem(STORAGE_KEY, file); } catch (e) {}
+        if (pushHash) {
+          const newHash = '#page=' + encodeURIComponent(file);
+          if (location.hash !== newHash) history.replaceState(null, '', newHash);
+        }
+      }
+
+      function go(delta) {
+        const next = index + delta;
+        if (next >= 0 && next < pages.length) showPage(next, true);
+      }
+
+      function indexFromHash() {
+        const m = location.hash.match(/[#&?]page=([^&]+)/);
+        if (!m) return -1;
+        const name = decodeURIComponent(m[1]);
+        return pages.findIndex(p => p.toLowerCase() === name.toLowerCase());
+      }
+
+      function initialIndex() {
+        const fromHash = indexFromHash();
+        if (fromHash >= 0) return fromHash;
+        try {
+          const last = localStorage.getItem(STORAGE_KEY);
+          if (last) {
+            const i = pages.findIndex(p => p.toLowerCase() === last.toLowerCase());
+            if (i >= 0) return i;
+          }
+        } catch (e) {}
+        return 0;
+      }
+
+      function loadPages() {
+        return PAGES.slice()
+          .filter(name => typeof name === 'string' && /\.html?$/i.test(name) && !/^index\.html?$/i.test(name));
+      }
+
+      prevBtn.addEventListener('click', () => go(-1));
+      nextBtn.addEventListener('click', () => go(1));
+
+      dropdownBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleDropdown();
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!dropdown.contains(e.target)) closeDropdown();
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (!dropdownList.hidden) {
+            closeDropdown();
+            dropdownBtn.focus();
+            return;
+          }
+        }
+        if (e.altKey || e.ctrlKey || e.metaKey) return;
+        const tag = (e.target && e.target.tagName) || '';
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (e.target && e.target.isContentEditable)) return;
+        if (e.key === 'ArrowLeft') { e.preventDefault(); go(-1); }
+        else if (e.key === 'ArrowRight') { e.preventDefault(); go(1); }
+      });
+
+      window.addEventListener('hashchange', () => {
+        const i = indexFromHash();
+        if (i >= 0 && i !== index) showPage(i, false);
+      });
+
+      pages = loadPages();
+      if (pages.length === 0) {
+        buildList();
+        updateUI();
+        showStatus('Nu am găsit pagini.');
+        return;
+      }
+      buildList();
+      showPage(initialIndex(), true);
+    })();
+  </script>
+</body>
+</html>

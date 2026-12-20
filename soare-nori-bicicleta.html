@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Jocul celor mici</title>
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; }
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  background: linear-gradient(#e8f7ff, #fff7e8);
+  overflow: hidden;
+  user-select: none; -webkit-user-select: none;
+  touch-action: manipulation;
+}
+#app { height: 100%; display: flex; flex-direction: column; align-items: center; padding: 12px; gap: 12px; }
+
+.topbar { display: flex; gap: 12px; width: 100%; max-width: 760px; align-items: stretch; }
+.home {
+  width: 110px; height: 90px; font-size: 52px; border: none; border-radius: 28px;
+  background: #fff; box-shadow: 0 6px 0 #d9d9d9; cursor: pointer; flex: none;
+}
+.langs { display: flex; gap: 12px; flex: 1; }
+.langs button {
+  flex: 1; height: 90px; font-size: 48px; border: none; border-radius: 28px;
+  background: #fff; box-shadow: 0 6px 0 #d9d9d9; cursor: pointer;
+}
+.langs button.active { background: #ffcc66; box-shadow: 0 6px 0 #e0a030; }
+
+#menu {
+  flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 22px;
+  width: 100%; max-width: 640px;
+}
+.big {
+  height: 150px; font-size: 48px; font-weight: bold; border: none; border-radius: 36px;
+  color: #333; cursor: pointer; transition: transform .1s; box-shadow: 0 10px 0 rgba(0,0,0,.12);
+}
+.big:active { transform: scale(0.96); }
+.big.sky { background: #d6e4ff; }
+.big.clouds { background: #eef2f7; }
+.big.bike { background: #ffe0a3; }
+
+#gameView { flex: 1; min-height: 0; width: 100%; max-width: 760px; display: flex; flex-direction: column; gap: 12px; }
+#grid {
+  flex: 1; min-height: 0; display: grid;
+  grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 14px;
+}
+.card {
+  border: none; border-radius: 32px; background: #fff; min-height: 0; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  cursor: pointer; box-shadow: 0 8px 0 #e6e6e6; transition: transform .1s;
+  color: #333; font-weight: bold; padding: 6px; overflow: hidden;
+  font-size: min(5vh, 6vw);
+}
+.card:active { transform: scale(0.94); }
+.card .emoji { font-size: min(16vh, 16vw); line-height: 1.1; }
+.card .label { display: block; width: 100%; text-align: center; line-height: 1.1; overflow-wrap: anywhere; hyphens: auto; }
+
+#feedback {
+  width: 100%; min-height: 70px; background: #fff; border-radius: 28px;
+  font-size: min(6vh, 36px); font-weight: bold; color: #444;
+  display: flex; align-items: center; justify-content: center; padding: 10px;
+}
+
+.piece {
+  position: fixed; width: 14px; height: 14px; border-radius: 3px; pointer-events: none; z-index: 50;
+  animation: fall 1.6s ease-in forwards;
+}
+@keyframes fall { to { transform: translate(var(--dx), 110vh) rotate(720deg); opacity: 0; } }
+.star {
+  position: fixed; font-size: 60px; pointer-events: none; z-index: 60;
+  animation: starUp 1.2s ease-out forwards;
+}
+@keyframes starUp { from { transform: scale(.3); opacity: 1; } to { transform: translateY(-160px) scale(1.4); opacity: 0; } }
+.hidden { display: none !important; }
+
+/* Limbi: două rânduri compacte */
+button { font-family: inherit; }
+body { font-family: Arial, "Noto Sans SC", "Noto Sans Arabic", "Noto Sans Cyrillic", "Microsoft YaHei", "Segoe UI", Helvetica, sans-serif; }
+.topbar { align-items: center; }
+.home { height: 112px; }
+.langs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; flex: 1; }
+.langs button { height: 52px; font-size: 28px; border-radius: 18px; box-shadow: 0 4px 0 #d9d9d9; padding: 0; }
+.langs button.active { box-shadow: 0 4px 0 #e0a030; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <button class="home hidden" id="homeBtn" aria-label="Home">🏠</button>
+    <div class="langs">
+      <button data-lang="ro" class="active" aria-label="Română">🇷🇴</button>
+      <button data-lang="en" aria-label="English">🇬🇧</button>
+      <button data-lang="de" aria-label="Deutsch">🇩🇪</button>
+      <button data-lang="zh" aria-label="中文">🇨🇳</button>
+      <button data-lang="ru" aria-label="Русский">🇷🇺</button>
+      <button data-lang="ar" aria-label="العربية">🇸🇦</button>
+    </div>
+  </div>
+
+  <div id="menu">
+    <button class="big sky" id="btnSky"></button>
+    <button class="big clouds" id="btnClouds"></button>
+    <button class="big bike" id="btnBike"></button>
+  </div>
+
+  <div id="gameView" class="hidden">
+    <div id="grid"></div>
+    <div id="feedback" aria-live="polite"></div>
+  </div>
+</div>
+
+<script>
+const CONTENT = {
+  ro: {
+    menu: ["☀️ Soare, Lună, stele", "☁️ Nori", "🚀 Componente bicicletă"],
+    prompt: { sky: "Atinge un corp ceresc! ☀️", clouds: "Atinge un nor! ☁️", bike: "Atinge o componentă! 🚲" },
+    bravo: ["Bravo!", "Super!", "Minunat!"],
+    speech: "ro-RO",
+    sky: [
+      { e: "☀️", n: "Soare" }, { e: "🌙", n: "Lună" }, { e: "⭐", n: "Stea" },
+      { e: "🌟", n: "Stea strălucitoare" }, { e: "🌠", n: "Stea căzătoare" }, { e: "🪐", n: "Saturn" },
+      { e: "☄️", n: "Cometă" }, { e: "🌌", n: "Galaxie" }, { e: "🌅", n: "Răsărit" }
+    ],
+    clouds: [
+      { e: "☁️", n: "Nor" }, { e: "⛅", n: "Soare după nor" }, { e: "🌥️", n: "Nor cu soare" },
+      { e: "🌧️", n: "Nor de ploaie" }, { e: "⛈️", n: "Nor cu furtună" }, { e: "🌩️", n: "Nor cu fulger" },
+      { e: "🌨️", n: "Nor cu zăpadă" }, { e: "🌫️", n: "Ceață" }, { e: "🌬️", n: "Vânt" }
+    ],
+    bike: [
+      { e: "🛞", n: "Roată" }, { e: "⛓️", n: "Lanț" }, { e: "💺", n: "Șa" },
+      { e: "🎛️", n: "Ghidon" }, { e: "🛑", n: "Frână" }, { e: "⚙️", n: "Pedală" },
+      { e: "🔔", n: "Sonerie" }, { e: "💡", n: "Lampă" }, { e: "🚲", n: "Cadru" }
+    ]
+  },
+  en: {
+    menu: ["☀️ Sun, moon, stars", "☁️ Clouds", "🚀 Bicycle parts"],
+    prompt: { sky: "Touch a sky object! ☀️", clouds: "Touch a cloud! ☁️", bike: "Touch a bike part! 🚲" },
+    bravo: ["Great!", "Super!", "Wonderful!"],
+    speech: "en-US",
+    sky: [
+      { e: "☀️", n: "Sun" }, { e: "🌙", n: "Moon" }, { e: "⭐", n: "Star" },
+      { e: "🌟", n: "Shining star" }, { e: "🌠", n: "Shooting star" }, { e: "🪐", n: "Saturn" },
+      { e: "☄️", n: "Comet" }, { e: "🌌", n: "Galaxy" }, { e: "🌅", n: "Sunrise" }
+    ],
+    clouds: [
+      { e: "☁️", n: "Cloud" }, { e: "⛅", n: "Sun behind cloud" }, { e: "🌥️", n: "Cloudy sun" },
+      { e: "🌧️", n: "Rain cloud" }, { e: "⛈️", n: "Storm cloud" }, { e: "🌩️", n: "Lightning cloud" },
+      { e: "🌨️", n: "Snow cloud" }, { e: "🌫️", n: "Fog" }, { e: "🌬️", n: "Wind" }
+    ],
+    bike: [
+      { e: "🛞", n: "Wheel" }, { e: "⛓️", n: "Chain" }, { e: "💺", n: "Seat" },
+      { e: "🎛️", n: "Handlebar" }, { e: "🛑", n: "Brake" }, { e: "⚙️", n: "Pedal" },
+      { e: "🔔", n: "Bell" }, { e: "💡", n: "Light" }, { e: "🚲", n: "Frame" }
+    ]
+  },
+  de: {
+    menu: ["☀️ Sonne, Mond, Sterne", "☁️ Wolken", "🚀 Fahrradteile"],
+    prompt: { sky: "Berühre ein Himmelsobjekt! ☀️", clouds: "Berühre eine Wolke! ☁️", bike: "Berühre ein Fahrradteil! 🚲" },
+    bravo: ["Toll!", "Super!", "Prima!"],
+    speech: "de-DE",
+    sky: [
+      { e: "☀️", n: "Sonne" }, { e: "🌙", n: "Mond" }, { e: "⭐", n: "Stern" },
+      { e: "🌟", n: "Glitzerstern" }, { e: "🌠", n: "Sternschnuppe" }, { e: "🪐", n: "Saturn" },
+      { e: "☄️", n: "Komet" }, { e: "🌌", n: "Galaxie" }, { e: "🌅", n: "Sonnenaufgang" }
+    ],
+    clouds: [
+      { e: "☁️", n: "Wolke" }, { e: "⛅", n: "Sonne hinter Wolke" }, { e: "🌥️", n: "Bewölkte Sonne" },
+      { e: "🌧️", n: "Regenwolke" }, { e: "⛈️", n: "Gewitterwolke" }, { e: "🌩️", n: "Blitzwolke" },
+      { e: "🌨️", n: "Schneewolke" }, { e: "🌫️", n: "Nebel" }, { e: "🌬️", n: "Wind" }
+    ],
+    bike: [
+      { e: "🛞", n: "Rad" }, { e: "⛓️", n: "Kette" }, { e: "💺", n: "Sattel" },
+      { e: "🎛️", n: "Lenker" }, { e: "🛑", n: "Bremse" }, { e: "⚙️", n: "Pedal" },
+      { e: "🔔", n: "Klingel" }, { e: "💡", n: "Licht" }, { e: "🚲", n: "Rahmen" }
+    ]
+  },
+  zh: {
+    menu: ["☀️ 太阳、月亮、星星", "☁️ 云", "🚀 自行车部件"],
+    prompt: { sky: "点一点！ ☀️", clouds: "点一点！ ☁️", bike: "点一点！ 🚲" },
+    bravo: ["棒极了！", "太好了！", "真棒！"],
+    speech: "zh-CN",
+    sky: [
+      { e: "☀️", n: "太阳" }, { e: "🌙", n: "月亮" }, { e: "⭐", n: "星星" },
+      { e: "🌟", n: "闪亮的星" }, { e: "🌠", n: "流星" }, { e: "🪐", n: "土星" },
+      { e: "☄️", n: "彗星" }, { e: "🌌", n: "银河" }, { e: "🌅", n: "日出" }
+    ],
+    clouds: [
+      { e: "☁️", n: "云" }, { e: "⛅", n: "云后太阳" }, { e: "🌥️", n: "多云" },
+      { e: "🌧️", n: "雨云" }, { e: "⛈️", n: "雷雨云" }, { e: "🌩️", n: "闪电云" },
+      { e: "🌨️", n: "雪云" }, { e: "🌫️", n: "雾" }, { e: "🌬️", n: "风" }
+    ],
+    bike: [
+      { e: "🛞", n: "车轮" }, { e: "⛓️", n: "链条" }, { e: "💺", n: "车座" },
+      { e: "🎛️", n: "车把" }, { e: "🛑", n: "刹车" }, { e: "⚙️", n: "踏板" },
+      { e: "🔔", n: "门铃" }, { e: "💡", n: "台灯" }, { e: "🚲", n: "车架" }
+    ]
+  },
+  ru: {
+    menu: ["☀️ Солнце, Луна, звёзды", "☁️ Облака", "🚀 Части велосипеда"],
+    prompt: { sky: "Коснись! ☀️", clouds: "Коснись! ☁️", bike: "Коснись! 🚲" },
+    bravo: ["Браво!", "Супер!", "Отлично!"],
+    speech: "ru-RU",
+    sky: [
+      { e: "☀️", n: "Солнце" }, { e: "🌙", n: "Луна" }, { e: "⭐", n: "Звезда" },
+      { e: "🌟", n: "Яркая звезда" }, { e: "🌠", n: "Падающая звезда" }, { e: "🪐", n: "Сатурн" },
+      { e: "☄️", n: "Комета" }, { e: "🌌", n: "Галактика" }, { e: "🌅", n: "Восход" }
+    ],
+    clouds: [
+      { e: "☁️", n: "Облако" }, { e: "⛅", n: "Солнце за облаком" }, { e: "🌥️", n: "Облачно с солнцем" },
+      { e: "🌧️", n: "Дождевое облако" }, { e: "⛈️", n: "Грозовое облако" }, { e: "🌩️", n: "Облако с молнией" },
+      { e: "🌨️", n: "Снежное облако" }, { e: "🌫️", n: "Туман" }, { e: "🌬️", n: "Ветер" }
+    ],
+    bike: [
+      { e: "🛞", n: "Колесо" }, { e: "⛓️", n: "Цепь" }, { e: "💺", n: "Седло" },
+      { e: "🎛️", n: "Руль" }, { e: "🛑", n: "Тормоз" }, { e: "⚙️", n: "Педаль" },
+      { e: "🔔", n: "Звонок" }, { e: "💡", n: "Лампа" }, { e: "🚲", n: "Рама" }
+    ]
+  },
+  ar: {
+    menu: ["☀️ الشمس والقمر والنجوم", "☁️ غيوم", "🚀 أجزاء الدراجة"],
+    prompt: { sky: "المس! ☀️", clouds: "المس! ☁️", bike: "المس! 🚲" },
+    bravo: ["برافو!", "رائع!", "ممتاز!"],
+    speech: "ar-SA",
+    sky: [
+      { e: "☀️", n: "الشمس" }, { e: "🌙", n: "القمر" }, { e: "⭐", n: "نجمة" },
+      { e: "🌟", n: "نجمة لامعة" }, { e: "🌠", n: "نجمة ساقطة" }, { e: "🪐", n: "زحل" },
+      { e: "☄️", n: "مذنب" }, { e: "🌌", n: "مجرة" }, { e: "🌅", n: "شروق الشمس" }
+    ],
+    clouds: [
+      { e: "☁️", n: "سحابة" }, { e: "⛅", n: "الشمس خلف السحاب" }, { e: "🌥️", n: "غائم مع شمس" },
+      { e: "🌧️", n: "سحابة ممطرة" }, { e: "⛈️", n: "سحابة عاصفة" }, { e: "🌩️", n: "سحابة برق" },
+      { e: "🌨️", n: "سحابة ثلجية" }, { e: "🌫️", n: "ضباب" }, { e: "🌬️", n: "رياح" }
+    ],
+    bike: [
+      { e: "🛞", n: "عجلة" }, { e: "⛓️", n: "سلسلة" }, { e: "💺", n: "مقعد الدراجة" },
+      { e: "🎛️", n: "مقود" }, { e: "🛑", n: "فرامل" }, { e: "⚙️", n: "دواسة" },
+      { e: "🔔", n: "جرس" }, { e: "💡", n: "مصباح" }, { e: "🚲", n: "إطار" }
+    ]
+  }
+};
+
+let lang = "ro";
+let mode = null;
+const L = () => CONTENT[lang];
+const $ = id => document.getElementById(id);
+
+let AC = null;
+function audio() {
+  if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+  if (AC.state === "suspended") AC.resume();
+  return AC;
+}
+function tone(freq, start, dur, type = "sine", vol = 0.25) {
+  const ctx = audio();
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(0, ctx.currentTime + start);
+  g.gain.linearRampToValueAtTime(vol, ctx.currentTime + start + 0.02);
+  g.gain.linearRampToValueAtTime(0, ctx.currentTime + start + dur);
+  o.connect(g).connect(ctx.destination);
+  o.start(ctx.currentTime + start); o.stop(ctx.currentTime + start + dur + 0.05);
+}
+function playPop() { tone(660, 0, 0.12, "triangle", 0.3); tone(990, 0.05, 0.12, "triangle", 0.2); }
+
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = L().speech; u.rate = 0.85; u.pitch = 1.1;
+  speechSynthesis.speak(u);
+}
+
+const CONFETTI = ["#ff5c5c", "#ffd23f", "#3ec1ff", "#4ddf8a", "#ff9ff3", "#ffa53f"];
+function celebrate(x, y) {
+  for (let i = 0; i < 28; i++) {
+    const p = document.createElement("div");
+    p.className = "piece";
+    p.style.left = x + "px"; p.style.top = y + "px";
+    p.style.background = CONFETTI[i % CONFETTI.length];
+    p.style.setProperty("--dx", (Math.random() * 500 - 250) + "px");
+    p.style.animationDelay = (Math.random() * 0.2) + "s";
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 2000);
+  }
+  const s = document.createElement("div");
+  s.className = "star";
+  s.textContent = ["⭐", "🌟", "✨"][Math.floor(Math.random() * 3)];
+  s.style.left = (x - 30) + "px"; s.style.top = (y - 30) + "px";
+  document.body.appendChild(s);
+  setTimeout(() => s.remove(), 1300);
+}
+
+function showGame(which) {
+  mode = which;
+  $("menu").classList.add("hidden");
+  $("gameView").classList.remove("hidden");
+  $("homeBtn").classList.remove("hidden");
+  $("feedback").textContent = L().prompt[which];
+  const grid = $("grid"); grid.innerHTML = "";
+
+  L()[which].forEach(item => {
+    const b = document.createElement("button");
+    b.className = "card"; b.type = "button";
+    b.innerHTML = `<span class="emoji">${item.e}</span><span class="label">${item.n}</span>`;
+    b.addEventListener("pointerdown", () => {
+      const r = b.getBoundingClientRect();
+      playPop();
+      speak(item.n);
+      $("feedback").textContent = item.e + " " + item.n + " ⭐";
+      celebrate(r.left + r.width / 2, r.top + r.height / 2);
+    });
+    grid.appendChild(b);
+  });
+  requestAnimationFrame(fitLabels);
+}
+
+function fitLabels() {
+  document.querySelectorAll("#grid .card").forEach(card => {
+    const label = card.querySelector(".label");
+    const maxH = card.clientHeight * 0.28;
+    let size = Math.max(12, Math.min(card.clientHeight * 0.16, 64));
+    label.style.fontSize = size + "px";
+    while ((label.scrollHeight > maxH || label.scrollWidth > card.clientWidth - 12) && size > 10) {
+      size -= 1;
+      label.style.fontSize = size + "px";
+    }
+  });
+}
+window.addEventListener("resize", fitLabels);
+
+function showMenu() {
+  mode = null;
+  $("gameView").classList.add("hidden");
+  $("homeBtn").classList.add("hidden");
+  $("menu").classList.remove("hidden");
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+}
+
+function setLanguage(code) {
+  lang = code;
+  document.documentElement.lang = code;
+  document.documentElement.dir = code === "ar" ? "rtl" : "ltr";
+  document.querySelectorAll(".langs button").forEach(b => b.classList.toggle("active", b.dataset.lang === code));
+  const m = L().menu;
+  $("btnSky").textContent = m[0];
+  $("btnClouds").textContent = m[1];
+  $("btnBike").textContent = m[2];
+  if (mode) showGame(mode);
+}
+
+document.querySelectorAll(".langs button").forEach(b => {
+  b.addEventListener("click", () => setLanguage(b.dataset.lang));
+});
+$("btnSky").addEventListener("click", () => showGame("sky"));
+$("btnClouds").addEventListener("click", () => showGame("clouds"));
+$("btnBike").addEventListener("click", () => showGame("bike"));
+$("homeBtn").addEventListener("click", showMenu);
+document.addEventListener("dblclick", e => e.preventDefault());
+
+setLanguage("ro");
+</script>
+</body>
+</html>

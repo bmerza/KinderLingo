@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Jocul celor mici</title>
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; }
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  background: linear-gradient(#e8f7ff, #fff7e8);
+  overflow: hidden;
+  user-select: none; -webkit-user-select: none;
+  touch-action: manipulation;
+}
+#app { height: 100%; display: flex; flex-direction: column; align-items: center; padding: 12px; gap: 12px; }
+
+/* Bara de sus: home + limbi */
+.topbar { display: flex; gap: 12px; width: 100%; max-width: 760px; align-items: stretch; }
+.home {
+  width: 110px; height: 90px; font-size: 52px; border: none; border-radius: 28px;
+  background: #fff; box-shadow: 0 6px 0 #d9d9d9; cursor: pointer; flex: none;
+}
+.langs { display: flex; gap: 12px; flex: 1; }
+.langs button {
+  flex: 1; height: 90px; font-size: 48px; border: none; border-radius: 28px;
+  background: #fff; box-shadow: 0 6px 0 #d9d9d9; cursor: pointer;
+}
+.langs button.active { background: #ffcc66; box-shadow: 0 6px 0 #e0a030; }
+
+/* Meniu principal - 3 butoane mari */
+#menu {
+  flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 22px;
+  width: 100%; max-width: 640px;
+}
+.big {
+  height: 150px; font-size: 56px; font-weight: bold; border: none; border-radius: 36px;
+  color: #333; cursor: pointer; transition: transform .1s; box-shadow: 0 10px 0 rgba(0,0,0,.12);
+}
+.big:active { transform: scale(0.96); }
+.big.cars { background: #ffe0a3; }
+.big.planes { background: #ffd6ea; }
+.big.trains { background: #c8f2d6; }
+
+/* Ecranul de joc */
+#gameView { flex: 1; min-height: 0; width: 100%; max-width: 760px; display: flex; flex-direction: column; gap: 12px; }
+#grid {
+  flex: 1; min-height: 0; display: grid;
+  grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 14px;
+}
+.card {
+  border: none; border-radius: 32px; background: #fff; min-height: 0; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  cursor: pointer; box-shadow: 0 8px 0 #e6e6e6; transition: transform .1s;
+  color: #333; font-weight: bold; padding: 6px; overflow: hidden;
+  font-size: min(5vh, 6vw);
+}
+.card:active { transform: scale(0.94); }
+.card .emoji { font-size: min(16vh, 16vw); line-height: 1.1; }
+.card .label { display: block; width: 100%; text-align: center; line-height: 1.1; overflow-wrap: anywhere; hyphens: auto; }
+
+#feedback {
+  width: 100%; min-height: 70px; background: #fff; border-radius: 28px;
+  font-size: min(6vh, 36px); font-weight: bold; color: #444;
+  display: flex; align-items: center; justify-content: center; padding: 10px;
+}
+
+/* Confetti și stele */
+.piece {
+  position: fixed; width: 14px; height: 14px; border-radius: 3px; pointer-events: none; z-index: 50;
+  animation: fall 1.6s ease-in forwards;
+}
+@keyframes fall { to { transform: translate(var(--dx), 110vh) rotate(720deg); opacity: 0; } }
+.star {
+  position: fixed; font-size: 60px; pointer-events: none; z-index: 60;
+  animation: starUp 1.2s ease-out forwards;
+}
+@keyframes starUp { from { transform: scale(.3); opacity: 1; } to { transform: translateY(-160px) scale(1.4); opacity: 0; } }
+.hidden { display: none !important; }
+
+/* Limbi: două rânduri compacte */
+button { font-family: inherit; }
+body { font-family: Arial, "Noto Sans SC", "Noto Sans Arabic", "Noto Sans Cyrillic", "Microsoft YaHei", "Segoe UI", Helvetica, sans-serif; }
+.topbar { align-items: center; }
+.home { height: 112px; }
+.langs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; flex: 1; }
+.langs button { height: 52px; font-size: 28px; border-radius: 18px; box-shadow: 0 4px 0 #d9d9d9; padding: 0; }
+.langs button.active { box-shadow: 0 4px 0 #e0a030; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <button class="home hidden" id="homeBtn" aria-label="Home">🏠</button>
+    <div class="langs">
+      <button data-lang="ro" class="active" aria-label="Română">🇷🇴</button>
+      <button data-lang="en" aria-label="English">🇬🇧</button>
+      <button data-lang="de" aria-label="Deutsch">🇩🇪</button>
+      <button data-lang="zh" aria-label="中文">🇨🇳</button>
+      <button data-lang="ru" aria-label="Русский">🇷🇺</button>
+      <button data-lang="ar" aria-label="العربية">🇸🇦</button>
+    </div>
+  </div>
+
+  <div id="menu">
+    <button class="big cars" id="btnCars"></button>
+    <button class="big planes" id="btnPlanes"></button>
+    <button class="big trains" id="btnTrains"></button>
+  </div>
+
+  <div id="gameView" class="hidden">
+    <div id="grid"></div>
+    <div id="feedback" aria-live="polite"></div>
+  </div>
+</div>
+
+<script>
+/* ---------- Conținut pe limbi ---------- */
+const CONTENT = {
+  ro: {
+    menu: ["🚗 Mașini", "✈️ Avioane", "🚂 Trenuri"],
+    prompt: { cars: "Atinge o mașină! 🚗", planes: "Atinge un avion! ✈️", trains: "Atinge un tren! 🚂" },
+    bravo: ["Bravo!", "Super!", "Minunat!"],
+    speech: "ro-RO",
+    cars: [
+      { e: "🚗", n: "Mașină" }, { e: "🚕", n: "Taxi" }, { e: "🚌", n: "Autobuz" },
+      { e: "🚓", n: "Mașina poliției" }, { e: "🚒", n: "Mașina pompierilor" }, { e: "🚑", n: "Ambulanță" },
+      { e: "🚜", n: "Tractor" }, { e: "🏎️", n: "Mașină de curse" }, { e: "🚚", n: "Camion" }
+    ],
+    planes: [
+      { e: "✈️", n: "Avion" }, { e: "🛩️", n: "Avion mic" }, { e: "🚁", n: "Elicopter" },
+      { e: "🚀", n: "Rachetă" }, { e: "🪂", n: "Parașută" }, { e: "🎈", n: "Balon" },
+      { e: "🛰️", n: "Satelit" }, { e: "🪁", n: "Zmeu" }, { e: "🛸", n: "Farfurie zburătoare" }
+    ],
+    trains: [
+      { e: "🚂", n: "Locomotivă" }, { e: "🚆", n: "Tren" }, { e: "🚄", n: "Tren rapid" },
+      { e: "🚇", n: "Metrou" }, { e: "🚊", n: "Tramvai" }, { e: "🚞", n: "Tren de munte" },
+      { e: "🚝", n: "Monorail" }, { e: "🚃", n: "Vagon" }, { e: "🚈", n: "Tren de suburbie" }
+    ]
+  },
+  en: {
+    menu: ["🚗 Cars", "✈️ Planes", "🚂 Trains"],
+    prompt: { cars: "Touch a car! 🚗", planes: "Touch a plane! ✈️", trains: "Touch a train! 🚂" },
+    bravo: ["Great!", "Super!", "Wonderful!"],
+    speech: "en-US",
+    cars: [
+      { e: "🚗", n: "Car" }, { e: "🚕", n: "Taxi" }, { e: "🚌", n: "Bus" },
+      { e: "🚓", n: "Police car" }, { e: "🚒", n: "Fire truck" }, { e: "🚑", n: "Ambulance" },
+      { e: "🚜", n: "Tractor" }, { e: "🏎️", n: "Race car" }, { e: "🚚", n: "Truck" }
+    ],
+    planes: [
+      { e: "✈️", n: "Airplane" }, { e: "🛩️", n: "Small plane" }, { e: "🚁", n: "Helicopter" },
+      { e: "🚀", n: "Rocket" }, { e: "🪂", n: "Parachute" }, { e: "🎈", n: "Balloon" },
+      { e: "🛰️", n: "Satellite" }, { e: "🪁", n: "Kite" }, { e: "🛸", n: "UFO" }
+    ],
+    trains: [
+      { e: "🚂", n: "Locomotive" }, { e: "🚆", n: "Train" }, { e: "🚄", n: "Bullet train" },
+      { e: "🚇", n: "Subway" }, { e: "🚊", n: "Tram" }, { e: "🚞", n: "Mountain train" },
+      { e: "🚝", n: "Monorail" }, { e: "🚃", n: "Wagon" }, { e: "🚈", n: "Commuter train" }
+    ]
+  },
+  de: {
+    menu: ["🚗 Autos", "✈️ Flugzeuge", "🚂 Züge"],
+    prompt: { cars: "Berühre ein Auto! 🚗", planes: "Berühre ein Flugzeug! ✈️", trains: "Berühre einen Zug! 🚂" },
+    bravo: ["Toll!", "Super!", "Prima!"],
+    speech: "de-DE",
+    cars: [
+      { e: "🚗", n: "Auto" }, { e: "🚕", n: "Taxi" }, { e: "🚌", n: "Bus" },
+      { e: "🚓", n: "Polizeiauto" }, { e: "🚒", n: "Feuerwehrauto" }, { e: "🚑", n: "Krankenwagen" },
+      { e: "🚜", n: "Traktor" }, { e: "🏎️", n: "Rennwagen" }, { e: "🚚", n: "Lastwagen" }
+    ],
+    planes: [
+      { e: "✈️", n: "Flugzeug" }, { e: "🛩️", n: "Kleinflugzeug" }, { e: "🚁", n: "Hubschrauber" },
+      { e: "🚀", n: "Rakete" }, { e: "🪂", n: "Fallschirm" }, { e: "🎈", n: "Ballon" },
+      { e: "🛰️", n: "Satellit" }, { e: "🪁", n: "Drachen" }, { e: "🛸", n: "UFO" }
+    ],
+    trains: [
+      { e: "🚂", n: "Lokomotive" }, { e: "🚆", n: "Zug" }, { e: "🚄", n: "Schnellzug" },
+      { e: "🚇", n: "U-Bahn" }, { e: "🚊", n: "Straßenbahn" }, { e: "🚞", n: "Bergbahn" },
+      { e: "🚝", n: "Einschienenbahn" }, { e: "🚃", n: "Waggon" }, { e: "🚈", n: "S-Bahn" }
+    ]
+  },
+  zh: {
+    menu: ["🚗 汽车", "✈️ 飞机", "🚂 火车"],
+    prompt: { cars: "点一点！ 🚗", planes: "点一点！ ✈️", trains: "点一点！ 🚂" },
+    bravo: ["棒极了！", "太好了！", "真棒！"],
+    speech: "zh-CN",
+    cars: [
+      { e: "🚗", n: "汽车" }, { e: "🚕", n: "出租车" }, { e: "🚌", n: "公交车" },
+      { e: "🚓", n: "警车" }, { e: "🚒", n: "消防车" }, { e: "🚑", n: "救护车" },
+      { e: "🚜", n: "拖拉机" }, { e: "🏎️", n: "赛车" }, { e: "🚚", n: "卡车" }
+    ],
+    planes: [
+      { e: "✈️", n: "飞机" }, { e: "🛩️", n: "小飞机" }, { e: "🚁", n: "直升机" },
+      { e: "🚀", n: "火箭" }, { e: "🪂", n: "降落伞" }, { e: "🎈", n: "气球" },
+      { e: "🛰️", n: "卫星" }, { e: "🪁", n: "风筝" }, { e: "🛸", n: "飞碟" }
+    ],
+    trains: [
+      { e: "🚂", n: "火车头" }, { e: "🚆", n: "火车" }, { e: "🚄", n: "高速列车" },
+      { e: "🚇", n: "地铁" }, { e: "🚊", n: "有轨电车" }, { e: "🚞", n: "山地小火车" },
+      { e: "🚝", n: "单轨列车" }, { e: "🚃", n: "车厢" }, { e: "🚈", n: "市郊列车" }
+    ]
+  },
+  ru: {
+    menu: ["🚗 Машины", "✈️ Самолёты", "🚂 Поезда"],
+    prompt: { cars: "Коснись! 🚗", planes: "Коснись! ✈️", trains: "Коснись! 🚂" },
+    bravo: ["Браво!", "Супер!", "Отлично!"],
+    speech: "ru-RU",
+    cars: [
+      { e: "🚗", n: "Машина" }, { e: "🚕", n: "Такси" }, { e: "🚌", n: "Автобус" },
+      { e: "🚓", n: "Полицейская машина" }, { e: "🚒", n: "Пожарная машина" }, { e: "🚑", n: "Скорая помощь" },
+      { e: "🚜", n: "Трактор" }, { e: "🏎️", n: "Гоночная машина" }, { e: "🚚", n: "Грузовик" }
+    ],
+    planes: [
+      { e: "✈️", n: "Самолёт" }, { e: "🛩️", n: "Маленький самолёт" }, { e: "🚁", n: "Вертолёт" },
+      { e: "🚀", n: "Ракета" }, { e: "🪂", n: "Парашют" }, { e: "🎈", n: "Шарик" },
+      { e: "🛰️", n: "Спутник" }, { e: "🪁", n: "Воздушный змей" }, { e: "🛸", n: "Летающая тарелка" }
+    ],
+    trains: [
+      { e: "🚂", n: "Локомотив" }, { e: "🚆", n: "Поезд" }, { e: "🚄", n: "Скоростной поезд" },
+      { e: "🚇", n: "Метро" }, { e: "🚊", n: "Трамвай" }, { e: "🚞", n: "Горный поезд" },
+      { e: "🚝", n: "Монорельс" }, { e: "🚃", n: "Вагон" }, { e: "🚈", n: "Пригородный поезд" }
+    ]
+  },
+  ar: {
+    menu: ["🚗 سيارات", "✈️ طائرات", "🚂 قطارات"],
+    prompt: { cars: "المس! 🚗", planes: "المس! ✈️", trains: "المس! 🚂" },
+    bravo: ["برافو!", "رائع!", "ممتاز!"],
+    speech: "ar-SA",
+    cars: [
+      { e: "🚗", n: "سيارة" }, { e: "🚕", n: "تاكسي" }, { e: "🚌", n: "حافلة" },
+      { e: "🚓", n: "سيارة الشرطة" }, { e: "🚒", n: "سيارة الإطفاء" }, { e: "🚑", n: "سيارة إسعاف" },
+      { e: "🚜", n: "جرار" }, { e: "🏎️", n: "سيارة سباق" }, { e: "🚚", n: "شاحنة" }
+    ],
+    planes: [
+      { e: "✈️", n: "طائرة" }, { e: "🛩️", n: "طائرة صغيرة" }, { e: "🚁", n: "مروحية" },
+      { e: "🚀", n: "صاروخ" }, { e: "🪂", n: "مظلة" }, { e: "🎈", n: "بالون" },
+      { e: "🛰️", n: "قمر صناعي" }, { e: "🪁", n: "طائرة ورقية" }, { e: "🛸", n: "طبق طائر" }
+    ],
+    trains: [
+      { e: "🚂", n: "قاطرة" }, { e: "🚆", n: "قطار" }, { e: "🚄", n: "قطار سريع" },
+      { e: "🚇", n: "مترو" }, { e: "🚊", n: "ترام" }, { e: "🚞", n: "قطار جبلي" },
+      { e: "🚝", n: "مونوريل" }, { e: "🚃", n: "عربة قطار" }, { e: "🚈", n: "قطار الضواحي" }
+    ]
+  }
+};
+
+let lang = "ro";
+let mode = null;
+const L = () => CONTENT[lang];
+const $ = id => document.getElementById(id);
+
+/* ---------- Sunet ---------- */
+let AC = null;
+function audio() {
+  if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+  if (AC.state === "suspended") AC.resume();
+  return AC;
+}
+function tone(freq, start, dur, type = "sine", vol = 0.25) {
+  const ctx = audio();
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(0, ctx.currentTime + start);
+  g.gain.linearRampToValueAtTime(vol, ctx.currentTime + start + 0.02);
+  g.gain.linearRampToValueAtTime(0, ctx.currentTime + start + dur);
+  o.connect(g).connect(ctx.destination);
+  o.start(ctx.currentTime + start); o.stop(ctx.currentTime + start + dur + 0.05);
+}
+function playPop() { tone(660, 0, 0.12, "triangle", 0.3); tone(990, 0.05, 0.12, "triangle", 0.2); }
+
+/* ---------- Voce ---------- */
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = L().speech; u.rate = 0.85; u.pitch = 1.1;
+  speechSynthesis.speak(u);
+}
+
+/* ---------- Animații de felicitare ---------- */
+const CONFETTI = ["#ff5c5c", "#ffd23f", "#3ec1ff", "#4ddf8a", "#ff9ff3", "#ffa53f"];
+function celebrate(x, y) {
+  for (let i = 0; i < 28; i++) {
+    const p = document.createElement("div");
+    p.className = "piece";
+    p.style.left = x + "px"; p.style.top = y + "px";
+    p.style.background = CONFETTI[i % CONFETTI.length];
+    p.style.setProperty("--dx", (Math.random() * 500 - 250) + "px");
+    p.style.animationDelay = (Math.random() * 0.2) + "s";
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 2000);
+  }
+  const s = document.createElement("div");
+  s.className = "star";
+  s.textContent = ["⭐", "🌟", "✨"][Math.floor(Math.random() * 3)];
+  s.style.left = (x - 30) + "px"; s.style.top = (y - 30) + "px";
+  document.body.appendChild(s);
+  setTimeout(() => s.remove(), 1300);
+}
+
+/* ---------- Ecrane ---------- */
+function showGame(which) {
+  mode = which;
+  $("menu").classList.add("hidden");
+  $("gameView").classList.remove("hidden");
+  $("homeBtn").classList.remove("hidden");
+  $("feedback").textContent = L().prompt[which];
+  const grid = $("grid"); grid.innerHTML = "";
+
+  L()[which].forEach(item => {
+    const b = document.createElement("button");
+    b.className = "card"; b.type = "button";
+    b.innerHTML = `<span class="emoji">${item.e}</span><span class="label">${item.n}</span>`;
+    b.addEventListener("pointerdown", () => {
+      const r = b.getBoundingClientRect();
+      playPop();
+      speak(item.n);
+      $("feedback").textContent = item.e + " " + item.n + " ⭐";
+      celebrate(r.left + r.width / 2, r.top + r.height / 2);
+    });
+    grid.appendChild(b);
+  });
+  requestAnimationFrame(fitLabels);
+}
+
+/* Micșorează textul fiecărui nume până încape în card */
+function fitLabels() {
+  document.querySelectorAll("#grid .card").forEach(card => {
+    const label = card.querySelector(".label");
+    const maxH = card.clientHeight * 0.28;
+    let size = Math.max(12, Math.min(card.clientHeight * 0.16, 64));
+    label.style.fontSize = size + "px";
+    while ((label.scrollHeight > maxH || label.scrollWidth > card.clientWidth - 12) && size > 10) {
+      size -= 1;
+      label.style.fontSize = size + "px";
+    }
+  });
+}
+window.addEventListener("resize", fitLabels);
+
+function showMenu() {
+  mode = null;
+  $("gameView").classList.add("hidden");
+  $("homeBtn").classList.add("hidden");
+  $("menu").classList.remove("hidden");
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+}
+
+function setLanguage(code) {
+  lang = code;
+  document.documentElement.lang = code;
+  document.documentElement.dir = code === "ar" ? "rtl" : "ltr";
+  document.querySelectorAll(".langs button").forEach(b => b.classList.toggle("active", b.dataset.lang === code));
+  const m = L().menu;
+  $("btnCars").textContent = m[0];
+  $("btnPlanes").textContent = m[1];
+  $("btnTrains").textContent = m[2];
+  if (mode) showGame(mode);
+}
+
+/* ---------- Evenimente ---------- */
+document.querySelectorAll(".langs button").forEach(b => {
+  b.addEventListener("click", () => setLanguage(b.dataset.lang));
+});
+$("btnCars").addEventListener("click", () => showGame("cars"));
+$("btnPlanes").addEventListener("click", () => showGame("planes"));
+$("btnTrains").addEventListener("click", () => showGame("trains"));
+$("homeBtn").addEventListener("click", showMenu);
+document.addEventListener("dblclick", e => e.preventDefault());
+
+setLanguage("ro");
+</script>
+</body>
+</html>

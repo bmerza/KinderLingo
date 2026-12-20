@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Jocul celor mici</title>
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; }
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  background: linear-gradient(#e8f7ff, #fff7e8);
+  overflow: hidden;
+  user-select: none; -webkit-user-select: none;
+  touch-action: manipulation;
+}
+#app { height: 100%; display: flex; flex-direction: column; align-items: center; padding: 12px; gap: 12px; }
+
+.topbar { display: flex; gap: 12px; width: 100%; max-width: 760px; align-items: stretch; }
+.home {
+  width: 110px; height: 90px; font-size: 52px; border: none; border-radius: 28px;
+  background: #fff; box-shadow: 0 6px 0 #d9d9d9; cursor: pointer; flex: none;
+}
+.langs { display: flex; gap: 12px; flex: 1; }
+.langs button {
+  flex: 1; height: 90px; font-size: 48px; border: none; border-radius: 28px;
+  background: #fff; box-shadow: 0 6px 0 #d9d9d9; cursor: pointer;
+}
+.langs button.active { background: #ffcc66; box-shadow: 0 6px 0 #e0a030; }
+
+#menu {
+  flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 22px;
+  width: 100%; max-width: 640px;
+}
+.big {
+  height: 150px; font-size: 48px; font-weight: bold; border: none; border-radius: 36px;
+  color: #333; cursor: pointer; transition: transform .1s; box-shadow: 0 10px 0 rgba(0,0,0,.12);
+}
+.big:active { transform: scale(0.96); }
+.big.weather { background: #fff0a3; }
+.big.insects { background: #c8f2d6; }
+.big.birds { background: #d6e4ff; }
+
+#gameView { flex: 1; min-height: 0; width: 100%; max-width: 760px; display: flex; flex-direction: column; gap: 12px; }
+#grid {
+  flex: 1; min-height: 0; display: grid;
+  grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 14px;
+}
+.card {
+  border: none; border-radius: 32px; background: #fff; min-height: 0; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  cursor: pointer; box-shadow: 0 8px 0 #e6e6e6; transition: transform .1s;
+  color: #333; font-weight: bold; padding: 6px; overflow: hidden;
+  font-size: min(5vh, 6vw);
+}
+.card:active { transform: scale(0.94); }
+.card .emoji { font-size: min(16vh, 16vw); line-height: 1.1; }
+.card .label { display: block; width: 100%; text-align: center; line-height: 1.1; overflow-wrap: anywhere; hyphens: auto; }
+
+#feedback {
+  width: 100%; min-height: 70px; background: #fff; border-radius: 28px;
+  font-size: min(6vh, 36px); font-weight: bold; color: #444;
+  display: flex; align-items: center; justify-content: center; padding: 10px;
+}
+
+.piece {
+  position: fixed; width: 14px; height: 14px; border-radius: 3px; pointer-events: none; z-index: 50;
+  animation: fall 1.6s ease-in forwards;
+}
+@keyframes fall { to { transform: translate(var(--dx), 110vh) rotate(720deg); opacity: 0; } }
+.star {
+  position: fixed; font-size: 60px; pointer-events: none; z-index: 60;
+  animation: starUp 1.2s ease-out forwards;
+}
+@keyframes starUp { from { transform: scale(.3); opacity: 1; } to { transform: translateY(-160px) scale(1.4); opacity: 0; } }
+.hidden { display: none !important; }
+
+/* Limbi: două rânduri compacte */
+button { font-family: inherit; }
+body { font-family: Arial, "Noto Sans SC", "Noto Sans Arabic", "Noto Sans Cyrillic", "Microsoft YaHei", "Segoe UI", Helvetica, sans-serif; }
+.topbar { align-items: center; }
+.home { height: 112px; }
+.langs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; flex: 1; }
+.langs button { height: 52px; font-size: 28px; border-radius: 18px; box-shadow: 0 4px 0 #d9d9d9; padding: 0; }
+.langs button.active { box-shadow: 0 4px 0 #e0a030; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <button class="home hidden" id="homeBtn" aria-label="Home">🏠</button>
+    <div class="langs">
+      <button data-lang="ro" class="active" aria-label="Română">🇷🇴</button>
+      <button data-lang="en" aria-label="English">🇬🇧</button>
+      <button data-lang="de" aria-label="Deutsch">🇩🇪</button>
+      <button data-lang="zh" aria-label="中文">🇨🇳</button>
+      <button data-lang="ru" aria-label="Русский">🇷🇺</button>
+      <button data-lang="ar" aria-label="العربية">🇸🇦</button>
+    </div>
+  </div>
+
+  <div id="menu">
+    <button class="big weather" id="btnWeather"></button>
+    <button class="big insects" id="btnInsects"></button>
+    <button class="big birds" id="btnBirds"></button>
+  </div>
+
+  <div id="gameView" class="hidden">
+    <div id="grid"></div>
+    <div id="feedback" aria-live="polite"></div>
+  </div>
+</div>
+
+<script>
+const CONTENT = {
+  ro: {
+    menu: ["☀️ Vremea", "🦋 Insecte", "🐦 Păsări"],
+    prompt: { weather: "Atinge un fenomen! ☀️", insects: "Atinge un insect! 🦋", birds: "Atinge o pasăre! 🐦" },
+    bravo: ["Bravo!", "Super!", "Minunat!"],
+    speech: "ro-RO",
+    weather: [
+      { e: "☀️", n: "Soare" }, { e: "🌧️", n: "Ploaie" }, { e: "❄️", n: "Zăpadă" },
+      { e: "🌈", n: "Curcubeu" }, { e: "☁️", n: "Nor" }, { e: "💨", n: "Vânt" },
+      { e: "⛈️", n: "Furtună" }, { e: "🌫️", n: "Ceață" }, { e: "⚡", n: "Fulger" }
+    ],
+    insects: [
+      { e: "🦋", n: "Fluture" }, { e: "🐞", n: "Buburuză" }, { e: "🐝", n: "Albină" },
+      { e: "🐜", n: "Furnică" }, { e: "🦗", n: "Greier" }, { e: "🪲", n: "Gândac" },
+      { e: "🐛", n: "Omidă" }, { e: "🦟", n: "Țânțar" }, { e: "🪰", n: "Muscă" }
+    ],
+    birds: [
+      { e: "🐦", n: "Pasăre" }, { e: "🐧", n: "Pinguin" }, { e: "🦜", n: "Papagal" },
+      { e: "🦢", n: "Lebădă" }, { e: "🦉", n: "Bufniță" }, { e: "🦅", n: "Acvilă" },
+      { e: "🐓", n: "Cocoș" }, { e: "🕊️", n: "Porumbel" }, { e: "🦃", n: "Curcan" }
+    ]
+  },
+  en: {
+    menu: ["☀️ Weather", "🦋 Insects", "🐦 Birds"],
+    prompt: { weather: "Touch a weather sign! ☀️", insects: "Touch an insect! 🦋", birds: "Touch a bird! 🐦" },
+    bravo: ["Great!", "Super!", "Wonderful!"],
+    speech: "en-US",
+    weather: [
+      { e: "☀️", n: "Sun" }, { e: "🌧️", n: "Rain" }, { e: "❄️", n: "Snow" },
+      { e: "🌈", n: "Rainbow" }, { e: "☁️", n: "Cloud" }, { e: "💨", n: "Wind" },
+      { e: "⛈️", n: "Storm" }, { e: "🌫️", n: "Fog" }, { e: "⚡", n: "Lightning" }
+    ],
+    insects: [
+      { e: "🦋", n: "Butterfly" }, { e: "🐞", n: "Ladybug" }, { e: "🐝", n: "Bee" },
+      { e: "🐜", n: "Ant" }, { e: "🦗", n: "Cricket" }, { e: "🪲", n: "Beetle" },
+      { e: "🐛", n: "Caterpillar" }, { e: "🦟", n: "Mosquito" }, { e: "🪰", n: "Fly" }
+    ],
+    birds: [
+      { e: "🐦", n: "Bird" }, { e: "🐧", n: "Penguin" }, { e: "🦜", n: "Parrot" },
+      { e: "🦢", n: "Swan" }, { e: "🦉", n: "Owl" }, { e: "🦅", n: "Eagle" },
+      { e: "🐓", n: "Rooster" }, { e: "🕊️", n: "Dove" }, { e: "🦃", n: "Turkey" }
+    ]
+  },
+  de: {
+    menu: ["☀️ Wetter", "🦋 Insekten", "🐦 Vögel"],
+    prompt: { weather: "Berühre ein Wetter! ☀️", insects: "Berühre ein Insekt! 🦋", birds: "Berühre einen Vogel! 🐦" },
+    bravo: ["Toll!", "Super!", "Prima!"],
+    speech: "de-DE",
+    weather: [
+      { e: "☀️", n: "Sonne" }, { e: "🌧️", n: "Regen" }, { e: "❄️", n: "Schnee" },
+      { e: "🌈", n: "Regenbogen" }, { e: "☁️", n: "Wolke" }, { e: "💨", n: "Wind" },
+      { e: "⛈️", n: "Sturm" }, { e: "🌫️", n: "Nebel" }, { e: "⚡", n: "Blitz" }
+    ],
+    insects: [
+      { e: "🦋", n: "Schmetterling" }, { e: "🐞", n: "Marienkäfer" }, { e: "🐝", n: "Biene" },
+      { e: "🐜", n: "Ameise" }, { e: "🦗", n: "Grille" }, { e: "🪲", n: "Käfer" },
+      { e: "🐛", n: "Raupe" }, { e: "🦟", n: "Mücke" }, { e: "🪰", n: "Fliege" }
+    ],
+    birds: [
+      { e: "🐦", n: "Vogel" }, { e: "🐧", n: "Pinguin" }, { e: "🦜", n: "Papagei" },
+      { e: "🦢", n: "Schwan" }, { e: "🦉", n: "Eule" }, { e: "🦅", n: "Adler" },
+      { e: "🐓", n: "Hahn" }, { e: "🕊️", n: "Taube" }, { e: "🦃", n: "Truthahn" }
+    ]
+  },
+  zh: {
+    menu: ["☀️ 天气", "🦋 昆虫", "🐦 鸟类"],
+    prompt: { weather: "点一点！ ☀️", insects: "点一点！ 🦋", birds: "点一点！ 🐦" },
+    bravo: ["棒极了！", "太好了！", "真棒！"],
+    speech: "zh-CN",
+    weather: [
+      { e: "☀️", n: "太阳" }, { e: "🌧️", n: "雨" }, { e: "❄️", n: "雪" },
+      { e: "🌈", n: "彩虹" }, { e: "☁️", n: "云" }, { e: "💨", n: "风" },
+      { e: "⛈️", n: "暴风雨" }, { e: "🌫️", n: "雾" }, { e: "⚡", n: "闪电" }
+    ],
+    insects: [
+      { e: "🦋", n: "蝴蝶" }, { e: "🐞", n: "瓢虫" }, { e: "🐝", n: "蜜蜂" },
+      { e: "🐜", n: "蚂蚁" }, { e: "🦗", n: "蟋蟀" }, { e: "🪲", n: "甲虫" },
+      { e: "🐛", n: "毛毛虫" }, { e: "🦟", n: "蚊子" }, { e: "🪰", n: "苍蝇" }
+    ],
+    birds: [
+      { e: "🐦", n: "鸟" }, { e: "🐧", n: "企鹅" }, { e: "🦜", n: "鹦鹉" },
+      { e: "🦢", n: "天鹅" }, { e: "🦉", n: "猫头鹰" }, { e: "🦅", n: "老鹰" },
+      { e: "🐓", n: "公鸡" }, { e: "🕊️", n: "鸽子" }, { e: "🦃", n: "火鸡" }
+    ]
+  },
+  ru: {
+    menu: ["☀️ Погода", "🦋 Насекомые", "🐦 Птицы"],
+    prompt: { weather: "Коснись! ☀️", insects: "Коснись! 🦋", birds: "Коснись! 🐦" },
+    bravo: ["Браво!", "Супер!", "Отлично!"],
+    speech: "ru-RU",
+    weather: [
+      { e: "☀️", n: "Солнце" }, { e: "🌧️", n: "Дождь" }, { e: "❄️", n: "Снег" },
+      { e: "🌈", n: "Радуга" }, { e: "☁️", n: "Облако" }, { e: "💨", n: "Ветер" },
+      { e: "⛈️", n: "Гроза" }, { e: "🌫️", n: "Туман" }, { e: "⚡", n: "Молния" }
+    ],
+    insects: [
+      { e: "🦋", n: "Бабочка" }, { e: "🐞", n: "Божья коровка" }, { e: "🐝", n: "Пчела" },
+      { e: "🐜", n: "Муравей" }, { e: "🦗", n: "Сверчок" }, { e: "🪲", n: "Жук" },
+      { e: "🐛", n: "Гусеница" }, { e: "🦟", n: "Комар" }, { e: "🪰", n: "Муха" }
+    ],
+    birds: [
+      { e: "🐦", n: "Птица" }, { e: "🐧", n: "Пингвин" }, { e: "🦜", n: "Попугай" },
+      { e: "🦢", n: "Лебедь" }, { e: "🦉", n: "Сова" }, { e: "🦅", n: "Орёл" },
+      { e: "🐓", n: "Петух" }, { e: "🕊️", n: "Голубь" }, { e: "🦃", n: "Индейка" }
+    ]
+  },
+  ar: {
+    menu: ["☀️ الطقس", "🦋 الحشرات", "🐦 الطيور"],
+    prompt: { weather: "المس! ☀️", insects: "المس! 🦋", birds: "المس! 🐦" },
+    bravo: ["برافو!", "رائع!", "ممتاز!"],
+    speech: "ar-SA",
+    weather: [
+      { e: "☀️", n: "الشمس" }, { e: "🌧️", n: "مطر" }, { e: "❄️", n: "ثلج" },
+      { e: "🌈", n: "قوس قزح" }, { e: "☁️", n: "سحابة" }, { e: "💨", n: "رياح" },
+      { e: "⛈️", n: "عاصفة" }, { e: "🌫️", n: "ضباب" }, { e: "⚡", n: "برق" }
+    ],
+    insects: [
+      { e: "🦋", n: "فراشة" }, { e: "🐞", n: "دعسوقة" }, { e: "🐝", n: "نحلة" },
+      { e: "🐜", n: "نملة" }, { e: "🦗", n: "صرصور" }, { e: "🪲", n: "خنفساء" },
+      { e: "🐛", n: "يرقة" }, { e: "🦟", n: "بعوضة" }, { e: "🪰", n: "ذبابة" }
+    ],
+    birds: [
+      { e: "🐦", n: "طائر" }, { e: "🐧", n: "بطريق" }, { e: "🦜", n: "ببغاء" },
+      { e: "🦢", n: "بجعة" }, { e: "🦉", n: "بومة" }, { e: "🦅", n: "نسر" },
+      { e: "🐓", n: "ديك" }, { e: "🕊️", n: "حمامة" }, { e: "🦃", n: "ديك رومي" }
+    ]
+  }
+};
+
+let lang = "ro";
+let mode = null;
+const L = () => CONTENT[lang];
+const $ = id => document.getElementById(id);
+
+let AC = null;
+function audio() {
+  if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+  if (AC.state === "suspended") AC.resume();
+  return AC;
+}
+function tone(freq, start, dur, type = "sine", vol = 0.25) {
+  const ctx = audio();
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(0, ctx.currentTime + start);
+  g.gain.linearRampToValueAtTime(vol, ctx.currentTime + start + 0.02);
+  g.gain.linearRampToValueAtTime(0, ctx.currentTime + start + dur);
+  o.connect(g).connect(ctx.destination);
+  o.start(ctx.currentTime + start); o.stop(ctx.currentTime + start + dur + 0.05);
+}
+function playPop() { tone(660, 0, 0.12, "triangle", 0.3); tone(990, 0.05, 0.12, "triangle", 0.2); }
+
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = L().speech; u.rate = 0.85; u.pitch = 1.1;
+  speechSynthesis.speak(u);
+}
+
+const CONFETTI = ["#ff5c5c", "#ffd23f", "#3ec1ff", "#4ddf8a", "#ff9ff3", "#ffa53f"];
+function celebrate(x, y) {
+  for (let i = 0; i < 28; i++) {
+    const p = document.createElement("div");
+    p.className = "piece";
+    p.style.left = x + "px"; p.style.top = y + "px";
+    p.style.background = CONFETTI[i % CONFETTI.length];
+    p.style.setProperty("--dx", (Math.random() * 500 - 250) + "px");
+    p.style.animationDelay = (Math.random() * 0.2) + "s";
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 2000);
+  }
+  const s = document.createElement("div");
+  s.className = "star";
+  s.textContent = ["⭐", "🌟", "✨"][Math.floor(Math.random() * 3)];
+  s.style.left = (x - 30) + "px"; s.style.top = (y - 30) + "px";
+  document.body.appendChild(s);
+  setTimeout(() => s.remove(), 1300);
+}
+
+function showGame(which) {
+  mode = which;
+  $("menu").classList.add("hidden");
+  $("gameView").classList.remove("hidden");
+  $("homeBtn").classList.remove("hidden");
+  $("feedback").textContent = L().prompt[which];
+  const grid = $("grid"); grid.innerHTML = "";
+
+  L()[which].forEach(item => {
+    const b = document.createElement("button");
+    b.className = "card"; b.type = "button";
+    b.innerHTML = `<span class="emoji">${item.e}</span><span class="label">${item.n}</span>`;
+    b.addEventListener("pointerdown", () => {
+      const r = b.getBoundingClientRect();
+      playPop();
+      speak(item.n);
+      $("feedback").textContent = item.e + " " + item.n + " ⭐";
+      celebrate(r.left + r.width / 2, r.top + r.height / 2);
+    });
+    grid.appendChild(b);
+  });
+  requestAnimationFrame(fitLabels);
+}
+
+function fitLabels() {
+  document.querySelectorAll("#grid .card").forEach(card => {
+    const label = card.querySelector(".label");
+    const maxH = card.clientHeight * 0.28;
+    let size = Math.max(12, Math.min(card.clientHeight * 0.16, 64));
+    label.style.fontSize = size + "px";
+    while ((label.scrollHeight > maxH || label.scrollWidth > card.clientWidth - 12) && size > 10) {
+      size -= 1;
+      label.style.fontSize = size + "px";
+    }
+  });
+}
+window.addEventListener("resize", fitLabels);
+
+function showMenu() {
+  mode = null;
+  $("gameView").classList.add("hidden");
+  $("homeBtn").classList.add("hidden");
+  $("menu").classList.remove("hidden");
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+}
+
+function setLanguage(code) {
+  lang = code;
+  document.documentElement.lang = code;
+  document.documentElement.dir = code === "ar" ? "rtl" : "ltr";
+  document.querySelectorAll(".langs button").forEach(b => b.classList.toggle("active", b.dataset.lang === code));
+  const m = L().menu;
+  $("btnWeather").textContent = m[0];
+  $("btnInsects").textContent = m[1];
+  $("btnBirds").textContent = m[2];
+  if (mode) showGame(mode);
+}
+
+document.querySelectorAll(".langs button").forEach(b => {
+  b.addEventListener("click", () => setLanguage(b.dataset.lang));
+});
+$("btnWeather").addEventListener("click", () => showGame("weather"));
+$("btnInsects").addEventListener("click", () => showGame("insects"));
+$("btnBirds").addEventListener("click", () => showGame("birds"));
+$("homeBtn").addEventListener("click", showMenu);
+document.addEventListener("dblclick", e => e.preventDefault());
+
+setLanguage("ro");
+</script>
+</body>
+</html>

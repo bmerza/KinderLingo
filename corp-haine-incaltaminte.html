@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Jocul celor mici</title>
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; }
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  background: linear-gradient(#e8f7ff, #fff7e8);
+  overflow: hidden;
+  user-select: none; -webkit-user-select: none;
+  touch-action: manipulation;
+}
+#app { height: 100%; display: flex; flex-direction: column; align-items: center; padding: 12px; gap: 12px; }
+
+/* Bara de sus: home + limbi */
+.topbar { display: flex; gap: 12px; width: 100%; max-width: 760px; align-items: stretch; }
+.home {
+  width: 110px; height: 90px; font-size: 52px; border: none; border-radius: 28px;
+  background: #fff; box-shadow: 0 6px 0 #d9d9d9; cursor: pointer; flex: none;
+}
+.langs { display: flex; gap: 12px; flex: 1; }
+.langs button {
+  flex: 1; height: 90px; font-size: 48px; border: none; border-radius: 28px;
+  background: #fff; box-shadow: 0 6px 0 #d9d9d9; cursor: pointer;
+}
+.langs button.active { background: #ffcc66; box-shadow: 0 6px 0 #e0a030; }
+
+/* Meniu principal - 3 butoane mari */
+#menu {
+  flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 22px;
+  width: 100%; max-width: 640px;
+}
+.big {
+  height: 150px; font-size: 48px; font-weight: bold; border: none; border-radius: 36px;
+  color: #333; cursor: pointer; transition: transform .1s; box-shadow: 0 10px 0 rgba(0,0,0,.12);
+}
+.big:active { transform: scale(0.96); }
+.big.bodyparts { background: #ffe0a3; }
+.big.clothes { background: #ffd6ea; }
+.big.shoes { background: #c8f2d6; }
+
+/* Ecranul de joc */
+#gameView { flex: 1; min-height: 0; width: 100%; max-width: 760px; display: flex; flex-direction: column; gap: 12px; }
+#grid {
+  flex: 1; min-height: 0; display: grid;
+  grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 14px;
+}
+.card {
+  border: none; border-radius: 32px; background: #fff; min-height: 0; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  cursor: pointer; box-shadow: 0 8px 0 #e6e6e6; transition: transform .1s;
+  color: #333; font-weight: bold; padding: 6px; overflow: hidden;
+  font-size: min(5vh, 6vw);
+}
+.card:active { transform: scale(0.94); }
+.card .emoji { font-size: min(16vh, 16vw); line-height: 1.1; }
+.card .label { display: block; width: 100%; text-align: center; line-height: 1.1; overflow-wrap: anywhere; hyphens: auto; }
+
+#feedback {
+  width: 100%; min-height: 70px; background: #fff; border-radius: 28px;
+  font-size: min(6vh, 36px); font-weight: bold; color: #444;
+  display: flex; align-items: center; justify-content: center; padding: 10px;
+}
+
+/* Confetti și stele */
+.piece {
+  position: fixed; width: 14px; height: 14px; border-radius: 3px; pointer-events: none; z-index: 50;
+  animation: fall 1.6s ease-in forwards;
+}
+@keyframes fall { to { transform: translate(var(--dx), 110vh) rotate(720deg); opacity: 0; } }
+.star {
+  position: fixed; font-size: 60px; pointer-events: none; z-index: 60;
+  animation: starUp 1.2s ease-out forwards;
+}
+@keyframes starUp { from { transform: scale(.3); opacity: 1; } to { transform: translateY(-160px) scale(1.4); opacity: 0; } }
+.hidden { display: none !important; }
+
+/* Limbi: două rânduri compacte */
+button { font-family: inherit; }
+body { font-family: Arial, "Noto Sans SC", "Noto Sans Arabic", "Noto Sans Cyrillic", "Microsoft YaHei", "Segoe UI", Helvetica, sans-serif; }
+.topbar { align-items: center; }
+.home { height: 112px; }
+.langs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; flex: 1; }
+.langs button { height: 52px; font-size: 28px; border-radius: 18px; box-shadow: 0 4px 0 #d9d9d9; padding: 0; }
+.langs button.active { box-shadow: 0 4px 0 #e0a030; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <button class="home hidden" id="homeBtn" aria-label="Home">🏠</button>
+    <div class="langs">
+      <button data-lang="ro" class="active" aria-label="Română">🇷🇴</button>
+      <button data-lang="en" aria-label="English">🇬🇧</button>
+      <button data-lang="de" aria-label="Deutsch">🇩🇪</button>
+      <button data-lang="zh" aria-label="中文">🇨🇳</button>
+      <button data-lang="ru" aria-label="Русский">🇷🇺</button>
+      <button data-lang="ar" aria-label="العربية">🇸🇦</button>
+    </div>
+  </div>
+
+  <div id="menu">
+    <button class="big bodyparts" id="btnBody"></button>
+    <button class="big clothes" id="btnClothes"></button>
+    <button class="big shoes" id="btnShoes"></button>
+  </div>
+
+  <div id="gameView" class="hidden">
+    <div id="grid"></div>
+    <div id="feedback" aria-live="polite"></div>
+  </div>
+</div>
+
+<script>
+/* ---------- Conținut pe limbi ---------- */
+const CONTENT = {
+  ro: {
+    menu: ["👀 Părți ale corpului", "👕 Haine", "👟 Încălțăminte"],
+    prompt: { bodyparts: "Atinge o parte a corpului! 👀", clothes: "Atinge o haină! 👕", shoes: "Atinge o încălțăminte! 👟" },
+    bravo: ["Bravo!", "Super!", "Minunat!"],
+    speech: "ro-RO",
+    bodyparts: [
+      { e: "👀", n: "Ochi" }, { e: "👃", n: "Nas" }, { e: "👄", n: "Gură" },
+      { e: "👂", n: "Ureche" }, { e: "✋", n: "Mână" }, { e: "🦶", n: "Picior" },
+      { e: "🦵", n: "Genunchi" }, { e: "🦷", n: "Dinte" }, { e: "💇", n: "Păr" }
+    ],
+    clothes: [
+      { e: "👕", n: "Tricou" }, { e: "👖", n: "Pantaloni" }, { e: "🧥", n: "Geacă" },
+      { e: "👗", n: "Rochie" }, { e: "🧦", n: "Șosete" }, { e: "🧢", n: "Șapcă" },
+      { e: "🧤", n: "Mănuși" }, { e: "🧣", n: "Fular" }, { e: "👔", n: "Cămașă" }
+    ],
+    shoes: [
+      { e: "👟", n: "Adidași" }, { e: "👞", n: "Pantofi" }, { e: "🥾", n: "Bocanci" },
+      { e: "👡", n: "Sandale" }, { e: "👢", n: "Cizme" }, { e: "🩴", n: "Papuci" },
+      { e: "🩰", n: "Balerini" }, { e: "🥿", n: "Mocasini" }, { e: "👠", n: "Pantofi cu toc" }
+    ]
+  },
+  en: {
+    menu: ["👀 Body parts", "👕 Clothes", "👟 Shoes"],
+    prompt: { bodyparts: "Touch a body part! 👀", clothes: "Touch a piece of clothing! 👕", shoes: "Touch a shoe! 👟" },
+    bravo: ["Great!", "Super!", "Wonderful!"],
+    speech: "en-US",
+    bodyparts: [
+      { e: "👀", n: "Eye" }, { e: "👃", n: "Nose" }, { e: "👄", n: "Mouth" },
+      { e: "👂", n: "Ear" }, { e: "✋", n: "Hand" }, { e: "🦶", n: "Foot" },
+      { e: "🦵", n: "Knee" }, { e: "🦷", n: "Tooth" }, { e: "💇", n: "Hair" }
+    ],
+    clothes: [
+      { e: "👕", n: "T-shirt" }, { e: "👖", n: "Pants" }, { e: "🧥", n: "Jacket" },
+      { e: "👗", n: "Dress" }, { e: "🧦", n: "Socks" }, { e: "🧢", n: "Cap" },
+      { e: "🧤", n: "Gloves" }, { e: "🧣", n: "Scarf" }, { e: "👔", n: "Shirt" }
+    ],
+    shoes: [
+      { e: "👟", n: "Sneakers" }, { e: "👞", n: "Shoes" }, { e: "🥾", n: "Hiking boots" },
+      { e: "👡", n: "Sandals" }, { e: "👢", n: "Rain boots" }, { e: "🩴", n: "Slippers" },
+      { e: "🩰", n: "Ballet shoes" }, { e: "🥿", n: "Loafers" }, { e: "👠", n: "High heels" }
+    ]
+  },
+  de: {
+    menu: ["👀 Körperteile", "👕 Kleidung", "👟 Schuhe"],
+    prompt: { bodyparts: "Berühre einen Körperteil! 👀", clothes: "Berühre ein Kleidungsstück! 👕", shoes: "Berühre einen Schuh! 👟" },
+    bravo: ["Toll!", "Super!", "Prima!"],
+    speech: "de-DE",
+    bodyparts: [
+      { e: "👀", n: "Auge" }, { e: "👃", n: "Nase" }, { e: "👄", n: "Mund" },
+      { e: "👂", n: "Ohr" }, { e: "✋", n: "Hand" }, { e: "🦶", n: "Fuß" },
+      { e: "🦵", n: "Knie" }, { e: "🦷", n: "Zahn" }, { e: "💇", n: "Haar" }
+    ],
+    clothes: [
+      { e: "👕", n: "T-Shirt" }, { e: "👖", n: "Hose" }, { e: "🧥", n: "Jacke" },
+      { e: "👗", n: "Kleid" }, { e: "🧦", n: "Socken" }, { e: "🧢", n: "Mütze" },
+      { e: "🧤", n: "Handschuhe" }, { e: "🧣", n: "Schal" }, { e: "👔", n: "Hemd" }
+    ],
+    shoes: [
+      { e: "👟", n: "Turnschuhe" }, { e: "👞", n: "Schuhe" }, { e: "🥾", n: "Wanderstiefel" },
+      { e: "👡", n: "Sandalen" }, { e: "👢", n: "Stiefel" }, { e: "🩴", n: "Hausschuhe" },
+      { e: "🩰", n: "Ballettschuhe" }, { e: "🥿", n: "Slipper" }, { e: "👠", n: "High Heels" }
+    ]
+  },
+  zh: {
+    menu: ["👀 身体部位", "👕 衣服", "👟 鞋子"],
+    prompt: { bodyparts: "点一点！ 👀", clothes: "点一点！ 👕", shoes: "点一点！ 👟" },
+    bravo: ["棒极了！", "太好了！", "真棒！"],
+    speech: "zh-CN",
+    bodyparts: [
+      { e: "👀", n: "眼睛" }, { e: "👃", n: "鼻子" }, { e: "👄", n: "嘴" },
+      { e: "👂", n: "耳朵" }, { e: "✋", n: "手" }, { e: "🦶", n: "脚" },
+      { e: "🦵", n: "膝盖" }, { e: "🦷", n: "牙齿" }, { e: "💇", n: "头发" }
+    ],
+    clothes: [
+      { e: "👕", n: "T恤" }, { e: "👖", n: "裤子" }, { e: "🧥", n: "夹克" },
+      { e: "👗", n: "连衣裙" }, { e: "🧦", n: "袜子" }, { e: "🧢", n: "鸭舌帽" },
+      { e: "🧤", n: "手套" }, { e: "🧣", n: "围巾" }, { e: "👔", n: "衬衫" }
+    ],
+    shoes: [
+      { e: "👟", n: "运动鞋" }, { e: "👞", n: "皮鞋" }, { e: "🥾", n: "登山靴" },
+      { e: "👡", n: "凉鞋" }, { e: "👢", n: "长靴" }, { e: "🩴", n: "拖鞋" },
+      { e: "🩰", n: "芭蕾鞋" }, { e: "🥿", n: "乐福鞋" }, { e: "👠", n: "高跟鞋" }
+    ]
+  },
+  ru: {
+    menu: ["👀 Части тела", "👕 Одежда", "👟 Обувь"],
+    prompt: { bodyparts: "Коснись! 👀", clothes: "Коснись! 👕", shoes: "Коснись! 👟" },
+    bravo: ["Браво!", "Супер!", "Отлично!"],
+    speech: "ru-RU",
+    bodyparts: [
+      { e: "👀", n: "Глаз" }, { e: "👃", n: "Нос" }, { e: "👄", n: "Рот" },
+      { e: "👂", n: "Ухо" }, { e: "✋", n: "Рука" }, { e: "🦶", n: "Нога" },
+      { e: "🦵", n: "Колено" }, { e: "🦷", n: "Зуб" }, { e: "💇", n: "Волосы" }
+    ],
+    clothes: [
+      { e: "👕", n: "Футболка" }, { e: "👖", n: "Брюки" }, { e: "🧥", n: "Куртка" },
+      { e: "👗", n: "Платье" }, { e: "🧦", n: "Носки" }, { e: "🧢", n: "Кепка" },
+      { e: "🧤", n: "Перчатки" }, { e: "🧣", n: "Шарф" }, { e: "👔", n: "Рубашка" }
+    ],
+    shoes: [
+      { e: "👟", n: "Кроссовки" }, { e: "👞", n: "Туфли" }, { e: "🥾", n: "Ботинки" },
+      { e: "👡", n: "Сандалии" }, { e: "👢", n: "Сапоги" }, { e: "🩴", n: "Тапочки" },
+      { e: "🩰", n: "Балетки" }, { e: "🥿", n: "Мокасины" }, { e: "👠", n: "Туфли на каблуке" }
+    ]
+  },
+  ar: {
+    menu: ["👀 أجزاء الجسم", "👕 ملابس", "👟 أحذية"],
+    prompt: { bodyparts: "المس! 👀", clothes: "المس! 👕", shoes: "المس! 👟" },
+    bravo: ["برافو!", "رائع!", "ممتاز!"],
+    speech: "ar-SA",
+    bodyparts: [
+      { e: "👀", n: "عين" }, { e: "👃", n: "أنف" }, { e: "👄", n: "فم" },
+      { e: "👂", n: "أذن" }, { e: "✋", n: "يد" }, { e: "🦶", n: "قدم" },
+      { e: "🦵", n: "ركبة" }, { e: "🦷", n: "سن" }, { e: "💇", n: "شعر" }
+    ],
+    clothes: [
+      { e: "👕", n: "تيشيرت" }, { e: "👖", n: "بنطلون" }, { e: "🧥", n: "جاكيت" },
+      { e: "👗", n: "فستان" }, { e: "🧦", n: "جوارب" }, { e: "🧢", n: "قبعة" },
+      { e: "🧤", n: "قفازات" }, { e: "🧣", n: "وشاح" }, { e: "👔", n: "قميص" }
+    ],
+    shoes: [
+      { e: "👟", n: "حذاء رياضي" }, { e: "👞", n: "حذاء" }, { e: "🥾", n: "حذاء تسلق" },
+      { e: "👡", n: "صندل" }, { e: "👢", n: "جزمة" }, { e: "🩴", n: "شبشب" },
+      { e: "🩰", n: "حذاء باليه" }, { e: "🥿", n: "حذاء بدون رباط" }, { e: "👠", n: "حذاء بكعب عالٍ" }
+    ]
+  }
+};
+
+let lang = "ro";
+let mode = null;
+const L = () => CONTENT[lang];
+const $ = id => document.getElementById(id);
+
+/* ---------- Sunet ---------- */
+let AC = null;
+function audio() {
+  if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+  if (AC.state === "suspended") AC.resume();
+  return AC;
+}
+function tone(freq, start, dur, type = "sine", vol = 0.25) {
+  const ctx = audio();
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(0, ctx.currentTime + start);
+  g.gain.linearRampToValueAtTime(vol, ctx.currentTime + start + 0.02);
+  g.gain.linearRampToValueAtTime(0, ctx.currentTime + start + dur);
+  o.connect(g).connect(ctx.destination);
+  o.start(ctx.currentTime + start); o.stop(ctx.currentTime + start + dur + 0.05);
+}
+function playPop() { tone(660, 0, 0.12, "triangle", 0.3); tone(990, 0.05, 0.12, "triangle", 0.2); }
+
+/* ---------- Voce ---------- */
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = L().speech; u.rate = 0.85; u.pitch = 1.1;
+  speechSynthesis.speak(u);
+}
+
+/* ---------- Animații de felicitare ---------- */
+const CONFETTI = ["#ff5c5c", "#ffd23f", "#3ec1ff", "#4ddf8a", "#ff9ff3", "#ffa53f"];
+function celebrate(x, y) {
+  for (let i = 0; i < 28; i++) {
+    const p = document.createElement("div");
+    p.className = "piece";
+    p.style.left = x + "px"; p.style.top = y + "px";
+    p.style.background = CONFETTI[i % CONFETTI.length];
+    p.style.setProperty("--dx", (Math.random() * 500 - 250) + "px");
+    p.style.animationDelay = (Math.random() * 0.2) + "s";
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 2000);
+  }
+  const s = document.createElement("div");
+  s.className = "star";
+  s.textContent = ["⭐", "🌟", "✨"][Math.floor(Math.random() * 3)];
+  s.style.left = (x - 30) + "px"; s.style.top = (y - 30) + "px";
+  document.body.appendChild(s);
+  setTimeout(() => s.remove(), 1300);
+}
+
+/* ---------- Ecrane ---------- */
+function showGame(which) {
+  mode = which;
+  $("menu").classList.add("hidden");
+  $("gameView").classList.remove("hidden");
+  $("homeBtn").classList.remove("hidden");
+  $("feedback").textContent = L().prompt[which];
+  const grid = $("grid"); grid.innerHTML = "";
+
+  L()[which].forEach(item => {
+    const b = document.createElement("button");
+    b.className = "card"; b.type = "button";
+    b.innerHTML = `<span class="emoji">${item.e}</span><span class="label">${item.n}</span>`;
+    b.addEventListener("pointerdown", () => {
+      const r = b.getBoundingClientRect();
+      playPop();
+      speak(item.n);
+      $("feedback").textContent = item.e + " " + item.n + " ⭐";
+      celebrate(r.left + r.width / 2, r.top + r.height / 2);
+    });
+    grid.appendChild(b);
+  });
+  requestAnimationFrame(fitLabels);
+}
+
+/* Micșorează textul fiecărui nume până încape în card */
+function fitLabels() {
+  document.querySelectorAll("#grid .card").forEach(card => {
+    const label = card.querySelector(".label");
+    const maxH = card.clientHeight * 0.28;
+    let size = Math.max(12, Math.min(card.clientHeight * 0.16, 64));
+    label.style.fontSize = size + "px";
+    while ((label.scrollHeight > maxH || label.scrollWidth > card.clientWidth - 12) && size > 10) {
+      size -= 1;
+      label.style.fontSize = size + "px";
+    }
+  });
+}
+window.addEventListener("resize", fitLabels);
+
+function showMenu() {
+  mode = null;
+  $("gameView").classList.add("hidden");
+  $("homeBtn").classList.add("hidden");
+  $("menu").classList.remove("hidden");
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+}
+
+function setLanguage(code) {
+  lang = code;
+  document.documentElement.lang = code;
+  document.documentElement.dir = code === "ar" ? "rtl" : "ltr";
+  document.querySelectorAll(".langs button").forEach(b => b.classList.toggle("active", b.dataset.lang === code));
+  const m = L().menu;
+  $("btnBody").textContent = m[0];
+  $("btnClothes").textContent = m[1];
+  $("btnShoes").textContent = m[2];
+  if (mode) showGame(mode);
+}
+
+/* ---------- Evenimente ---------- */
+document.querySelectorAll(".langs button").forEach(b => {
+  b.addEventListener("click", () => setLanguage(b.dataset.lang));
+});
+$("btnBody").addEventListener("click", () => showGame("bodyparts"));
+$("btnClothes").addEventListener("click", () => showGame("clothes"));
+$("btnShoes").addEventListener("click", () => showGame("shoes"));
+$("homeBtn").addEventListener("click", showMenu);
+document.addEventListener("dblclick", e => e.preventDefault());
+
+setLanguage("ro");
+</script>
+</body>
+</html>

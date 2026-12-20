@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Jocul celor mici</title>
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; }
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  background: linear-gradient(#e8f7ff, #fff7e8);
+  overflow: hidden;
+  user-select: none; -webkit-user-select: none;
+  touch-action: manipulation;
+}
+#app { height: 100%; display: flex; flex-direction: column; align-items: center; padding: 12px; gap: 12px; }
+
+.topbar { display: flex; gap: 12px; width: 100%; max-width: 760px; align-items: stretch; }
+.home {
+  width: 110px; height: 90px; font-size: 52px; border: none; border-radius: 28px;
+  background: #fff; box-shadow: 0 6px 0 #d9d9d9; cursor: pointer; flex: none;
+}
+.langs { display: flex; gap: 12px; flex: 1; }
+.langs button {
+  flex: 1; height: 90px; font-size: 48px; border: none; border-radius: 28px;
+  background: #fff; box-shadow: 0 6px 0 #d9d9d9; cursor: pointer;
+}
+.langs button.active { background: #ffcc66; box-shadow: 0 6px 0 #e0a030; }
+
+#menu {
+  flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 22px;
+  width: 100%; max-width: 640px;
+}
+.big {
+  height: 150px; font-size: 48px; font-weight: bold; border: none; border-radius: 36px;
+  color: #333; cursor: pointer; transition: transform .1s; box-shadow: 0 10px 0 rgba(0,0,0,.12);
+}
+.big:active { transform: scale(0.96); }
+.big.emotions { background: #fff0a3; }
+.big.expressions { background: #ffd6ea; }
+.big.gestures { background: #c8f2d6; }
+
+#gameView { flex: 1; min-height: 0; width: 100%; max-width: 760px; display: flex; flex-direction: column; gap: 12px; }
+#grid {
+  flex: 1; min-height: 0; display: grid;
+  grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 14px;
+}
+.card {
+  border: none; border-radius: 32px; background: #fff; min-height: 0; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  cursor: pointer; box-shadow: 0 8px 0 #e6e6e6; transition: transform .1s;
+  color: #333; font-weight: bold; padding: 6px; overflow: hidden;
+  font-size: min(5vh, 6vw);
+}
+.card:active { transform: scale(0.94); }
+.card .emoji { font-size: min(16vh, 16vw); line-height: 1.1; }
+.card .label { display: block; width: 100%; text-align: center; line-height: 1.1; overflow-wrap: anywhere; hyphens: auto; }
+
+#feedback {
+  width: 100%; min-height: 70px; background: #fff; border-radius: 28px;
+  font-size: min(6vh, 36px); font-weight: bold; color: #444;
+  display: flex; align-items: center; justify-content: center; padding: 10px;
+}
+
+.piece {
+  position: fixed; width: 14px; height: 14px; border-radius: 3px; pointer-events: none; z-index: 50;
+  animation: fall 1.6s ease-in forwards;
+}
+@keyframes fall { to { transform: translate(var(--dx), 110vh) rotate(720deg); opacity: 0; } }
+.star {
+  position: fixed; font-size: 60px; pointer-events: none; z-index: 60;
+  animation: starUp 1.2s ease-out forwards;
+}
+@keyframes starUp { from { transform: scale(.3); opacity: 1; } to { transform: translateY(-160px) scale(1.4); opacity: 0; } }
+.hidden { display: none !important; }
+
+/* Limbi: două rânduri compacte */
+button { font-family: inherit; }
+body { font-family: Arial, "Noto Sans SC", "Noto Sans Arabic", "Noto Sans Cyrillic", "Microsoft YaHei", "Segoe UI", Helvetica, sans-serif; }
+.topbar { align-items: center; }
+.home { height: 112px; }
+.langs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; flex: 1; }
+.langs button { height: 52px; font-size: 28px; border-radius: 18px; box-shadow: 0 4px 0 #d9d9d9; padding: 0; }
+.langs button.active { box-shadow: 0 4px 0 #e0a030; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <button class="home hidden" id="homeBtn" aria-label="Home">🏠</button>
+    <div class="langs">
+      <button data-lang="ro" class="active" aria-label="Română">🇷🇴</button>
+      <button data-lang="en" aria-label="English">🇬🇧</button>
+      <button data-lang="de" aria-label="Deutsch">🇩🇪</button>
+      <button data-lang="zh" aria-label="中文">🇨🇳</button>
+      <button data-lang="ru" aria-label="Русский">🇷🇺</button>
+      <button data-lang="ar" aria-label="العربية">🇸🇦</button>
+    </div>
+  </div>
+
+  <div id="menu">
+    <button class="big emotions" id="btnEmotions"></button>
+    <button class="big expressions" id="btnExpressions"></button>
+    <button class="big gestures" id="btnGestures"></button>
+  </div>
+
+  <div id="gameView" class="hidden">
+    <div id="grid"></div>
+    <div id="feedback" aria-live="polite"></div>
+  </div>
+</div>
+
+<script>
+const CONTENT = {
+  ro: {
+    menu: ["😊 Emoții", "😀 Expresii faciale", "👋 Gesturi"],
+    prompt: { emotions: "Atinge o emoție! 😊", expressions: "Atinge o expresie! 😀", gestures: "Atinge un gest! 👋" },
+    bravo: ["Bravo!", "Super!", "Minunat!"],
+    speech: "ro-RO",
+    emotions: [
+      { e: "😊", n: "Fericit" }, { e: "😢", n: "Trist" }, { e: "😠", n: "Supărat" },
+      { e: "😨", n: "Speriat" }, { e: "😴", n: "Obosit" }, { e: "😮", n: "Surprins" },
+      { e: "😂", n: "Râde" }, { e: "🥰", n: "Iubire" }, { e: "😲", n: "Mirat" }
+    ],
+    expressions: [
+      { e: "😀", n: "Zâmbet" }, { e: "😉", n: "Clipit" }, { e: "😜", n: "Limba afară" },
+      { e: "😎", n: "Cool" }, { e: "🤔", n: "Gânditor" }, { e: "🥺", n: "Rugăminte" },
+      { e: "😪", n: "Adormit" }, { e: "😘", n: "Pupic" }, { e: "🥱", n: "Căscat" }
+    ],
+    gestures: [
+      { e: "👋", n: "Salut" }, { e: "👍", n: "Bravo" }, { e: "👏", n: "Aplauze" },
+      { e: "🙏", n: "Mulțumesc" }, { e: "🤝", n: "Mână" }, { e: "🤗", n: "Îmbrățișare" },
+      { e: "🙌", n: "Bucurie" }, { e: "✌️", n: "Pace" }, { e: "👌", n: "OK" }
+    ]
+  },
+  en: {
+    menu: ["😊 Emotions", "😀 Facial expressions", "👋 Gestures"],
+    prompt: { emotions: "Touch an emotion! 😊", expressions: "Touch an expression! 😀", gestures: "Touch a gesture! 👋" },
+    bravo: ["Great!", "Super!", "Wonderful!"],
+    speech: "en-US",
+    emotions: [
+      { e: "😊", n: "Happy" }, { e: "😢", n: "Sad" }, { e: "😠", n: "Angry" },
+      { e: "😨", n: "Scared" }, { e: "😴", n: "Tired" }, { e: "😮", n: "Surprised" },
+      { e: "😂", n: "Laughing" }, { e: "🥰", n: "Love" }, { e: "😲", n: "Amazed" }
+    ],
+    expressions: [
+      { e: "😀", n: "Smile" }, { e: "😉", n: "Wink" }, { e: "😜", n: "Tongue out" },
+      { e: "😎", n: "Cool" }, { e: "🤔", n: "Thinking" }, { e: "🥺", n: "Pleading" },
+      { e: "😪", n: "Sleepy" }, { e: "😘", n: "Kiss" }, { e: "🥱", n: "Yawn" }
+    ],
+    gestures: [
+      { e: "👋", n: "Hello" }, { e: "👍", n: "Thumbs up" }, { e: "👏", n: "Clap" },
+      { e: "🙏", n: "Thank you" }, { e: "🤝", n: "Handshake" }, { e: "🤗", n: "Hug" },
+      { e: "🙌", n: "Hooray" }, { e: "✌️", n: "Peace" }, { e: "👌", n: "OK" }
+    ]
+  },
+  de: {
+    menu: ["😊 Gefühle", "😀 Gesichtsausdrücke", "👋 Gesten"],
+    prompt: { emotions: "Berühre ein Gefühl! 😊", expressions: "Berühre einen Ausdruck! 😀", gestures: "Berühre eine Geste! 👋" },
+    bravo: ["Toll!", "Super!", "Prima!"],
+    speech: "de-DE",
+    emotions: [
+      { e: "😊", n: "Glücklich" }, { e: "😢", n: "Traurig" }, { e: "😠", n: "Wütend" },
+      { e: "😨", n: "Ängstlich" }, { e: "😴", n: "Müde" }, { e: "😮", n: "Überrascht" },
+      { e: "😂", n: "Lachen" }, { e: "🥰", n: "Liebe" }, { e: "😲", n: "Staunen" }
+    ],
+    expressions: [
+      { e: "😀", n: "Lächeln" }, { e: "😉", n: "Zwinkern" }, { e: "😜", n: "Zunge raus" },
+      { e: "😎", n: "Cool" }, { e: "🤔", n: "Nachdenklich" }, { e: "🥺", n: "Bittend" },
+      { e: "😪", n: "Schläfrig" }, { e: "😘", n: "Kuss" }, { e: "🥱", n: "Gähnen" }
+    ],
+    gestures: [
+      { e: "👋", n: "Hallo" }, { e: "👍", n: "Daumen hoch" }, { e: "👏", n: "Klatschen" },
+      { e: "🙏", n: "Danke" }, { e: "🤝", n: "Handschlag" }, { e: "🤗", n: "Umarmung" },
+      { e: "🙌", n: "Hurra" }, { e: "✌️", n: "Frieden" }, { e: "👌", n: "OK" }
+    ]
+  },
+  zh: {
+    menu: ["😊 情绪", "😀 面部表情", "👋 手势"],
+    prompt: { emotions: "点一点！ 😊", expressions: "点一点！ 😀", gestures: "点一点！ 👋" },
+    bravo: ["棒极了！", "太好了！", "真棒！"],
+    speech: "zh-CN",
+    emotions: [
+      { e: "😊", n: "开心" }, { e: "😢", n: "伤心" }, { e: "😠", n: "生气" },
+      { e: "😨", n: "害怕" }, { e: "😴", n: "累" }, { e: "😮", n: "惊讶" },
+      { e: "😂", n: "大笑" }, { e: "🥰", n: "爱" }, { e: "😲", n: "惊奇" }
+    ],
+    expressions: [
+      { e: "😀", n: "微笑" }, { e: "😉", n: "眨眼" }, { e: "😜", n: "吐舌头" },
+      { e: "😎", n: "酷" }, { e: "🤔", n: "思考" }, { e: "🥺", n: "恳求" },
+      { e: "😪", n: "困" }, { e: "😘", n: "亲亲" }, { e: "🥱", n: "打哈欠" }
+    ],
+    gestures: [
+      { e: "👋", n: "你好" }, { e: "👍", n: "好" }, { e: "👏", n: "鼓掌" },
+      { e: "🙏", n: "谢谢" }, { e: "🤝", n: "握手" }, { e: "🤗", n: "拥抱" },
+      { e: "🙌", n: "欢呼" }, { e: "✌️", n: "和平" }, { e: "👌", n: "好的" }
+    ]
+  },
+  ru: {
+    menu: ["😊 Эмоции", "😀 Выражения лица", "👋 Жесты"],
+    prompt: { emotions: "Коснись! 😊", expressions: "Коснись! 😀", gestures: "Коснись! 👋" },
+    bravo: ["Браво!", "Супер!", "Отлично!"],
+    speech: "ru-RU",
+    emotions: [
+      { e: "😊", n: "Счастливый" }, { e: "😢", n: "Грустный" }, { e: "😠", n: "Сердитый" },
+      { e: "😨", n: "Испуганный" }, { e: "😴", n: "Усталый" }, { e: "😮", n: "Удивлённый" },
+      { e: "😂", n: "Смеётся" }, { e: "🥰", n: "Любовь" }, { e: "😲", n: "Изумлённый" }
+    ],
+    expressions: [
+      { e: "😀", n: "Улыбка" }, { e: "😉", n: "Подмигивание" }, { e: "😜", n: "Высунутый язык" },
+      { e: "😎", n: "Крутой" }, { e: "🤔", n: "Задумчивый" }, { e: "🥺", n: "Умоляющий" },
+      { e: "😪", n: "Сонный" }, { e: "😘", n: "Поцелуй" }, { e: "🥱", n: "Зевота" }
+    ],
+    gestures: [
+      { e: "👋", n: "Привет" }, { e: "👍", n: "Браво" }, { e: "👏", n: "Аплодисменты" },
+      { e: "🙏", n: "Спасибо" }, { e: "🤝", n: "Рукопожатие" }, { e: "🤗", n: "Объятия" },
+      { e: "🙌", n: "Ура" }, { e: "✌️", n: "Мир" }, { e: "👌", n: "OK" }
+    ]
+  },
+  ar: {
+    menu: ["😊 المشاعر", "😀 تعابير الوجه", "👋 إيماءات"],
+    prompt: { emotions: "المس! 😊", expressions: "المس! 😀", gestures: "المس! 👋" },
+    bravo: ["برافو!", "رائع!", "ممتاز!"],
+    speech: "ar-SA",
+    emotions: [
+      { e: "😊", n: "سعيد" }, { e: "😢", n: "حزين" }, { e: "😠", n: "غاضب" },
+      { e: "😨", n: "خائف" }, { e: "😴", n: "متعب" }, { e: "😮", n: "متفاجئ" },
+      { e: "😂", n: "يضحك" }, { e: "🥰", n: "حب" }, { e: "😲", n: "مندهش" }
+    ],
+    expressions: [
+      { e: "😀", n: "ابتسامة" }, { e: "😉", n: "غمزة" }, { e: "😜", n: "لسان للخارج" },
+      { e: "😎", n: "رائع" }, { e: "🤔", n: "متأمل" }, { e: "🥺", n: "توسّل" },
+      { e: "😪", n: "نعسان" }, { e: "😘", n: "قبلة" }, { e: "🥱", n: "تثاؤب" }
+    ],
+    gestures: [
+      { e: "👋", n: "مرحبا" }, { e: "👍", n: "برافو" }, { e: "👏", n: "تصفيق" },
+      { e: "🙏", n: "شكرا" }, { e: "🤝", n: "مصافحة" }, { e: "🤗", n: "عناق" },
+      { e: "🙌", n: "هتاف" }, { e: "✌️", n: "سلام" }, { e: "👌", n: "حسنا" }
+    ]
+  }
+};
+
+let lang = "ro";
+let mode = null;
+const L = () => CONTENT[lang];
+const $ = id => document.getElementById(id);
+
+let AC = null;
+function audio() {
+  if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+  if (AC.state === "suspended") AC.resume();
+  return AC;
+}
+function tone(freq, start, dur, type = "sine", vol = 0.25) {
+  const ctx = audio();
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(0, ctx.currentTime + start);
+  g.gain.linearRampToValueAtTime(vol, ctx.currentTime + start + 0.02);
+  g.gain.linearRampToValueAtTime(0, ctx.currentTime + start + dur);
+  o.connect(g).connect(ctx.destination);
+  o.start(ctx.currentTime + start); o.stop(ctx.currentTime + start + dur + 0.05);
+}
+function playPop() { tone(660, 0, 0.12, "triangle", 0.3); tone(990, 0.05, 0.12, "triangle", 0.2); }
+
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = L().speech; u.rate = 0.85; u.pitch = 1.1;
+  speechSynthesis.speak(u);
+}
+
+const CONFETTI = ["#ff5c5c", "#ffd23f", "#3ec1ff", "#4ddf8a", "#ff9ff3", "#ffa53f"];
+function celebrate(x, y) {
+  for (let i = 0; i < 28; i++) {
+    const p = document.createElement("div");
+    p.className = "piece";
+    p.style.left = x + "px"; p.style.top = y + "px";
+    p.style.background = CONFETTI[i % CONFETTI.length];
+    p.style.setProperty("--dx", (Math.random() * 500 - 250) + "px");
+    p.style.animationDelay = (Math.random() * 0.2) + "s";
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 2000);
+  }
+  const s = document.createElement("div");
+  s.className = "star";
+  s.textContent = ["⭐", "🌟", "✨"][Math.floor(Math.random() * 3)];
+  s.style.left = (x - 30) + "px"; s.style.top = (y - 30) + "px";
+  document.body.appendChild(s);
+  setTimeout(() => s.remove(), 1300);
+}
+
+function showGame(which) {
+  mode = which;
+  $("menu").classList.add("hidden");
+  $("gameView").classList.remove("hidden");
+  $("homeBtn").classList.remove("hidden");
+  $("feedback").textContent = L().prompt[which];
+  const grid = $("grid"); grid.innerHTML = "";
+
+  L()[which].forEach(item => {
+    const b = document.createElement("button");
+    b.className = "card"; b.type = "button";
+    b.innerHTML = `<span class="emoji">${item.e}</span><span class="label">${item.n}</span>`;
+    b.addEventListener("pointerdown", () => {
+      const r = b.getBoundingClientRect();
+      playPop();
+      speak(item.n);
+      $("feedback").textContent = item.e + " " + item.n + " ⭐";
+      celebrate(r.left + r.width / 2, r.top + r.height / 2);
+    });
+    grid.appendChild(b);
+  });
+  requestAnimationFrame(fitLabels);
+}
+
+function fitLabels() {
+  document.querySelectorAll("#grid .card").forEach(card => {
+    const label = card.querySelector(".label");
+    const maxH = card.clientHeight * 0.28;
+    let size = Math.max(12, Math.min(card.clientHeight * 0.16, 64));
+    label.style.fontSize = size + "px";
+    while ((label.scrollHeight > maxH || label.scrollWidth > card.clientWidth - 12) && size > 10) {
+      size -= 1;
+      label.style.fontSize = size + "px";
+    }
+  });
+}
+window.addEventListener("resize", fitLabels);
+
+function showMenu() {
+  mode = null;
+  $("gameView").classList.add("hidden");
+  $("homeBtn").classList.add("hidden");
+  $("menu").classList.remove("hidden");
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+}
+
+function setLanguage(code) {
+  lang = code;
+  document.documentElement.lang = code;
+  document.documentElement.dir = code === "ar" ? "rtl" : "ltr";
+  document.querySelectorAll(".langs button").forEach(b => b.classList.toggle("active", b.dataset.lang === code));
+  const m = L().menu;
+  $("btnEmotions").textContent = m[0];
+  $("btnExpressions").textContent = m[1];
+  $("btnGestures").textContent = m[2];
+  if (mode) showGame(mode);
+}
+
+document.querySelectorAll(".langs button").forEach(b => {
+  b.addEventListener("click", () => setLanguage(b.dataset.lang));
+});
+$("btnEmotions").addEventListener("click", () => showGame("emotions"));
+$("btnExpressions").addEventListener("click", () => showGame("expressions"));
+$("btnGestures").addEventListener("click", () => showGame("gestures"));
+$("homeBtn").addEventListener("click", showMenu);
+document.addEventListener("dblclick", e => e.preventDefault());
+
+setLanguage("ro");
+</script>
+</body>
+</html>

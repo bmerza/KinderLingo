@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Jocul celor mici</title>
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; }
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  background: linear-gradient(#e8f7ff, #fff7e8);
+  overflow: hidden;
+  user-select: none; -webkit-user-select: none;
+  touch-action: manipulation;
+}
+#app { height: 100%; display: flex; flex-direction: column; align-items: center; padding: 12px; gap: 12px; }
+
+/* Bara de sus: home + limbi */
+.topbar { display: flex; gap: 12px; width: 100%; max-width: 760px; align-items: stretch; }
+.home {
+  width: 110px; height: 90px; font-size: 52px; border: none; border-radius: 28px;
+  background: #fff; box-shadow: 0 6px 0 #d9d9d9; cursor: pointer; flex: none;
+}
+.langs { display: flex; gap: 12px; flex: 1; }
+.langs button {
+  flex: 1; height: 90px; font-size: 48px; border: none; border-radius: 28px;
+  background: #fff; box-shadow: 0 6px 0 #d9d9d9; cursor: pointer;
+}
+.langs button.active { background: #ffcc66; box-shadow: 0 6px 0 #e0a030; }
+
+/* Meniu principal - 3 butoane mari */
+#menu {
+  flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 22px;
+  width: 100%; max-width: 640px;
+}
+.big {
+  height: 150px; font-size: 48px; font-weight: bold; border: none; border-radius: 36px;
+  color: #333; cursor: pointer; transition: transform .1s; box-shadow: 0 10px 0 rgba(0,0,0,.12);
+}
+.big:active { transform: scale(0.96); }
+.big.animals { background: #ffe0a3; }
+.big.machines { background: #ffd6ea; }
+.big.crops { background: #c8f2d6; }
+
+/* Ecranul de joc */
+#gameView { flex: 1; min-height: 0; width: 100%; max-width: 760px; display: flex; flex-direction: column; gap: 12px; }
+#grid {
+  flex: 1; min-height: 0; display: grid;
+  grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 14px;
+}
+.card {
+  border: none; border-radius: 32px; background: #fff; min-height: 0; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  cursor: pointer; box-shadow: 0 8px 0 #e6e6e6; transition: transform .1s;
+  color: #333; font-weight: bold; padding: 6px; overflow: hidden;
+  font-size: min(5vh, 6vw);
+}
+.card:active { transform: scale(0.94); }
+.card .emoji { font-size: min(16vh, 16vw); line-height: 1.1; }
+.card .label { display: block; width: 100%; text-align: center; line-height: 1.1; overflow-wrap: anywhere; hyphens: auto; }
+
+#feedback {
+  width: 100%; min-height: 70px; background: #fff; border-radius: 28px;
+  font-size: min(6vh, 36px); font-weight: bold; color: #444;
+  display: flex; align-items: center; justify-content: center; padding: 10px;
+}
+
+/* Confetti și stele */
+.piece {
+  position: fixed; width: 14px; height: 14px; border-radius: 3px; pointer-events: none; z-index: 50;
+  animation: fall 1.6s ease-in forwards;
+}
+@keyframes fall { to { transform: translate(var(--dx), 110vh) rotate(720deg); opacity: 0; } }
+.star {
+  position: fixed; font-size: 60px; pointer-events: none; z-index: 60;
+  animation: starUp 1.2s ease-out forwards;
+}
+@keyframes starUp { from { transform: scale(.3); opacity: 1; } to { transform: translateY(-160px) scale(1.4); opacity: 0; } }
+.hidden { display: none !important; }
+
+/* Limbi: două rânduri compacte */
+button { font-family: inherit; }
+body { font-family: Arial, "Noto Sans SC", "Noto Sans Arabic", "Noto Sans Cyrillic", "Microsoft YaHei", "Segoe UI", Helvetica, sans-serif; }
+.topbar { align-items: center; }
+.home { height: 112px; }
+.langs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; flex: 1; }
+.langs button { height: 52px; font-size: 28px; border-radius: 18px; box-shadow: 0 4px 0 #d9d9d9; padding: 0; }
+.langs button.active { box-shadow: 0 4px 0 #e0a030; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <button class="home hidden" id="homeBtn" aria-label="Home">🏠</button>
+    <div class="langs">
+      <button data-lang="ro" class="active" aria-label="Română">🇷🇴</button>
+      <button data-lang="en" aria-label="English">🇬🇧</button>
+      <button data-lang="de" aria-label="Deutsch">🇩🇪</button>
+      <button data-lang="zh" aria-label="中文">🇨🇳</button>
+      <button data-lang="ru" aria-label="Русский">🇷🇺</button>
+      <button data-lang="ar" aria-label="العربية">🇸🇦</button>
+    </div>
+  </div>
+
+  <div id="menu">
+    <button class="big animals" id="btnAnimals"></button>
+    <button class="big machines" id="btnMachines"></button>
+    <button class="big crops" id="btnCrops"></button>
+  </div>
+
+  <div id="gameView" class="hidden">
+    <div id="grid"></div>
+    <div id="feedback" aria-live="polite"></div>
+  </div>
+</div>
+
+<script>
+/* ---------- Conținut pe limbi ---------- */
+const CONTENT = {
+  ro: {
+    menu: ["🐄 Animale domestice", "🚜 Utilaje agricole", "🌽 Recolte"],
+    prompt: { animals: "Atinge un animal! 🐄", machines: "Atinge un utilaj! 🚜", crops: "Atinge o recoltă! 🌽" },
+    bravo: ["Bravo!", "Super!", "Minunat!"],
+    speech: "ro-RO",
+    animals: [
+      { e: "🐄", n: "Vacă" }, { e: "🐶", n: "Câine" }, { e: "🐱", n: "Pisică" },
+      { e: "🐴", n: "Cal" }, { e: "🐑", n: "Oaie" }, { e: "🐷", n: "Porc" },
+      { e: "🐔", n: "Găină" }, { e: "🐰", n: "Iepuraș" }, { e: "🦆", n: "Rață" }
+    ],
+    machines: [
+      { e: "🚜", n: "Tractor" }, { e: "🌾", n: "Combină" }, { e: "🚛", n: "Remorcă" },
+      { e: "🪏", n: "Sapă" }, { e: "🧹", n: "Greblă" }, { e: "⚙️", n: "Plug" },
+      { e: "💦", n: "Stropitoare" }, { e: "🔩", n: "Grapă" }, { e: "🛒", n: "Roabă" }
+    ],
+    crops: [
+      { e: "🌽", n: "Porumb" }, { e: "🥔", n: "Cartof" }, { e: "🌾", n: "Grâu" },
+      { e: "🍅", n: "Roșie" }, { e: "🥕", n: "Morcov" }, { e: "🥒", n: "Castravete" },
+      { e: "🫘", n: "Fasole" }, { e: "🍆", n: "Vânătă" }, { e: "🥬", n: "Salată" }
+    ]
+  },
+  en: {
+    menu: ["🐄 Farm animals", "🚜 Farm machines", "🌽 Crops"],
+    prompt: { animals: "Touch an animal! 🐄", machines: "Touch a machine! 🚜", crops: "Touch a crop! 🌽" },
+    bravo: ["Great!", "Super!", "Wonderful!"],
+    speech: "en-US",
+    animals: [
+      { e: "🐄", n: "Cow" }, { e: "🐶", n: "Dog" }, { e: "🐱", n: "Cat" },
+      { e: "🐴", n: "Horse" }, { e: "🐑", n: "Sheep" }, { e: "🐷", n: "Pig" },
+      { e: "🐔", n: "Hen" }, { e: "🐰", n: "Rabbit" }, { e: "🦆", n: "Duck" }
+    ],
+    machines: [
+      { e: "🚜", n: "Tractor" }, { e: "🌾", n: "Combine" }, { e: "🚛", n: "Trailer" },
+      { e: "🪏", n: "Shovel" }, { e: "🧹", n: "Rake" }, { e: "⚙️", n: "Plow" },
+      { e: "💦", n: "Sprayer" }, { e: "🔩", n: "Harrow" }, { e: "🛒", n: "Wheelbarrow" }
+    ],
+    crops: [
+      { e: "🌽", n: "Corn" }, { e: "🥔", n: "Potato" }, { e: "🌾", n: "Wheat" },
+      { e: "🍅", n: "Tomato" }, { e: "🥕", n: "Carrot" }, { e: "🥒", n: "Cucumber" },
+      { e: "🫘", n: "Beans" }, { e: "🍆", n: "Eggplant" }, { e: "🥬", n: "Lettuce" }
+    ]
+  },
+  de: {
+    menu: ["🐄 Haustiere", "🚜 Landmaschinen", "🌽 Ernte"],
+    prompt: { animals: "Berühre ein Tier! 🐄", machines: "Berühre eine Maschine! 🚜", crops: "Berühre eine Ernte! 🌽" },
+    bravo: ["Toll!", "Super!", "Prima!"],
+    speech: "de-DE",
+    animals: [
+      { e: "🐄", n: "Kuh" }, { e: "🐶", n: "Hund" }, { e: "🐱", n: "Katze" },
+      { e: "🐴", n: "Pferd" }, { e: "🐑", n: "Schaf" }, { e: "🐷", n: "Schwein" },
+      { e: "🐔", n: "Huhn" }, { e: "🐰", n: "Hase" }, { e: "🦆", n: "Ente" }
+    ],
+    machines: [
+      { e: "🚜", n: "Traktor" }, { e: "🌾", n: "Mähdrescher" }, { e: "🚛", n: "Anhänger" },
+      { e: "🪏", n: "Spaten" }, { e: "🧹", n: "Rechen" }, { e: "⚙️", n: "Pflug" },
+      { e: "💦", n: "Spritze" }, { e: "🔩", n: "Egge" }, { e: "🛒", n: "Schubkarre" }
+    ],
+    crops: [
+      { e: "🌽", n: "Mais" }, { e: "🥔", n: "Kartoffel" }, { e: "🌾", n: "Weizen" },
+      { e: "🍅", n: "Tomate" }, { e: "🥕", n: "Karotte" }, { e: "🥒", n: "Gurke" },
+      { e: "🫘", n: "Bohnen" }, { e: "🍆", n: "Aubergine" }, { e: "🥬", n: "Salat" }
+    ]
+  },
+  zh: {
+    menu: ["🐄 家畜", "🚜 农业机械", "🌽 农作物"],
+    prompt: { animals: "点一点！ 🐄", machines: "点一点！ 🚜", crops: "点一点！ 🌽" },
+    bravo: ["棒极了！", "太好了！", "真棒！"],
+    speech: "zh-CN",
+    animals: [
+      { e: "🐄", n: "奶牛" }, { e: "🐶", n: "狗" }, { e: "🐱", n: "猫" },
+      { e: "🐴", n: "马" }, { e: "🐑", n: "绵羊" }, { e: "🐷", n: "猪" },
+      { e: "🐔", n: "母鸡" }, { e: "🐰", n: "小兔子" }, { e: "🦆", n: "鸭子" }
+    ],
+    machines: [
+      { e: "🚜", n: "拖拉机" }, { e: "🌾", n: "联合收割机" }, { e: "🚛", n: "拖车" },
+      { e: "🪏", n: "锄头" }, { e: "🧹", n: "耙子" }, { e: "⚙️", n: "犁" },
+      { e: "💦", n: "喷雾器" }, { e: "🔩", n: "耙" }, { e: "🛒", n: "手推车" }
+    ],
+    crops: [
+      { e: "🌽", n: "玉米" }, { e: "🥔", n: "土豆" }, { e: "🌾", n: "小麦" },
+      { e: "🍅", n: "番茄" }, { e: "🥕", n: "胡萝卜" }, { e: "🥒", n: "黄瓜" },
+      { e: "🫘", n: "豆子" }, { e: "🍆", n: "茄子" }, { e: "🥬", n: "生菜" }
+    ]
+  },
+  ru: {
+    menu: ["🐄 Домашние животные", "🚜 Сельхозтехника", "🌽 Урожай"],
+    prompt: { animals: "Коснись! 🐄", machines: "Коснись! 🚜", crops: "Коснись! 🌽" },
+    bravo: ["Браво!", "Супер!", "Отлично!"],
+    speech: "ru-RU",
+    animals: [
+      { e: "🐄", n: "Корова" }, { e: "🐶", n: "Собака" }, { e: "🐱", n: "Кошка" },
+      { e: "🐴", n: "Лошадь" }, { e: "🐑", n: "Овца" }, { e: "🐷", n: "Свинья" },
+      { e: "🐔", n: "Курица" }, { e: "🐰", n: "Кролик" }, { e: "🦆", n: "Утка" }
+    ],
+    machines: [
+      { e: "🚜", n: "Трактор" }, { e: "🌾", n: "Комбайн" }, { e: "🚛", n: "Прицеп" },
+      { e: "🪏", n: "Мотыга" }, { e: "🧹", n: "Грабли" }, { e: "⚙️", n: "Плуг" },
+      { e: "💦", n: "Опрыскиватель" }, { e: "🔩", n: "Борона" }, { e: "🛒", n: "Тачка" }
+    ],
+    crops: [
+      { e: "🌽", n: "Кукуруза" }, { e: "🥔", n: "Картофель" }, { e: "🌾", n: "Пшеница" },
+      { e: "🍅", n: "Помидор" }, { e: "🥕", n: "Морковь" }, { e: "🥒", n: "Огурец" },
+      { e: "🫘", n: "Фасоль" }, { e: "🍆", n: "Баклажан" }, { e: "🥬", n: "Салат" }
+    ]
+  },
+  ar: {
+    menu: ["🐄 حيوانات أليفة", "🚜 آلات زراعية", "🌽 محاصيل"],
+    prompt: { animals: "المس! 🐄", machines: "المس! 🚜", crops: "المس! 🌽" },
+    bravo: ["برافو!", "رائع!", "ممتاز!"],
+    speech: "ar-SA",
+    animals: [
+      { e: "🐄", n: "بقرة" }, { e: "🐶", n: "كلب" }, { e: "🐱", n: "قطة" },
+      { e: "🐴", n: "حصان" }, { e: "🐑", n: "خروف" }, { e: "🐷", n: "خنزير" },
+      { e: "🐔", n: "دجاجة" }, { e: "🐰", n: "أرنب" }, { e: "🦆", n: "بطة" }
+    ],
+    machines: [
+      { e: "🚜", n: "جرار" }, { e: "🌾", n: "حصادة" }, { e: "🚛", n: "مقطورة" },
+      { e: "🪏", n: "معول" }, { e: "🧹", n: "مِذراة" }, { e: "⚙️", n: "محراث" },
+      { e: "💦", n: "رشاش" }, { e: "🔩", n: "مشط زراعي" }, { e: "🛒", n: "عربة يد" }
+    ],
+    crops: [
+      { e: "🌽", n: "ذرة" }, { e: "🥔", n: "بطاطس" }, { e: "🌾", n: "قمح" },
+      { e: "🍅", n: "طماطم" }, { e: "🥕", n: "جزر" }, { e: "🥒", n: "خيار" },
+      { e: "🫘", n: "فاصوليا" }, { e: "🍆", n: "باذنجان" }, { e: "🥬", n: "خس" }
+    ]
+  }
+};
+
+let lang = "ro";
+let mode = null;
+const L = () => CONTENT[lang];
+const $ = id => document.getElementById(id);
+
+/* ---------- Sunet ---------- */
+let AC = null;
+function audio() {
+  if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+  if (AC.state === "suspended") AC.resume();
+  return AC;
+}
+function tone(freq, start, dur, type = "sine", vol = 0.25) {
+  const ctx = audio();
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(0, ctx.currentTime + start);
+  g.gain.linearRampToValueAtTime(vol, ctx.currentTime + start + 0.02);
+  g.gain.linearRampToValueAtTime(0, ctx.currentTime + start + dur);
+  o.connect(g).connect(ctx.destination);
+  o.start(ctx.currentTime + start); o.stop(ctx.currentTime + start + dur + 0.05);
+}
+function playPop() { tone(660, 0, 0.12, "triangle", 0.3); tone(990, 0.05, 0.12, "triangle", 0.2); }
+
+/* ---------- Voce ---------- */
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = L().speech; u.rate = 0.85; u.pitch = 1.1;
+  speechSynthesis.speak(u);
+}
+
+/* ---------- Animații de felicitare ---------- */
+const CONFETTI = ["#ff5c5c", "#ffd23f", "#3ec1ff", "#4ddf8a", "#ff9ff3", "#ffa53f"];
+function celebrate(x, y) {
+  for (let i = 0; i < 28; i++) {
+    const p = document.createElement("div");
+    p.className = "piece";
+    p.style.left = x + "px"; p.style.top = y + "px";
+    p.style.background = CONFETTI[i % CONFETTI.length];
+    p.style.setProperty("--dx", (Math.random() * 500 - 250) + "px");
+    p.style.animationDelay = (Math.random() * 0.2) + "s";
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 2000);
+  }
+  const s = document.createElement("div");
+  s.className = "star";
+  s.textContent = ["⭐", "🌟", "✨"][Math.floor(Math.random() * 3)];
+  s.style.left = (x - 30) + "px"; s.style.top = (y - 30) + "px";
+  document.body.appendChild(s);
+  setTimeout(() => s.remove(), 1300);
+}
+
+/* ---------- Ecrane ---------- */
+function showGame(which) {
+  mode = which;
+  $("menu").classList.add("hidden");
+  $("gameView").classList.remove("hidden");
+  $("homeBtn").classList.remove("hidden");
+  $("feedback").textContent = L().prompt[which];
+  const grid = $("grid"); grid.innerHTML = "";
+
+  L()[which].forEach(item => {
+    const b = document.createElement("button");
+    b.className = "card"; b.type = "button";
+    b.innerHTML = `<span class="emoji">${item.e}</span><span class="label">${item.n}</span>`;
+    b.addEventListener("pointerdown", () => {
+      const r = b.getBoundingClientRect();
+      playPop();
+      speak(item.n);
+      $("feedback").textContent = item.e + " " + item.n + " ⭐";
+      celebrate(r.left + r.width / 2, r.top + r.height / 2);
+    });
+    grid.appendChild(b);
+  });
+  requestAnimationFrame(fitLabels);
+}
+
+/* Micșorează textul fiecărui nume până încape în card */
+function fitLabels() {
+  document.querySelectorAll("#grid .card").forEach(card => {
+    const label = card.querySelector(".label");
+    const maxH = card.clientHeight * 0.28;
+    let size = Math.max(12, Math.min(card.clientHeight * 0.16, 64));
+    label.style.fontSize = size + "px";
+    while ((label.scrollHeight > maxH || label.scrollWidth > card.clientWidth - 12) && size > 10) {
+      size -= 1;
+      label.style.fontSize = size + "px";
+    }
+  });
+}
+window.addEventListener("resize", fitLabels);
+
+function showMenu() {
+  mode = null;
+  $("gameView").classList.add("hidden");
+  $("homeBtn").classList.add("hidden");
+  $("menu").classList.remove("hidden");
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+}
+
+function setLanguage(code) {
+  lang = code;
+  document.documentElement.lang = code;
+  document.documentElement.dir = code === "ar" ? "rtl" : "ltr";
+  document.querySelectorAll(".langs button").forEach(b => b.classList.toggle("active", b.dataset.lang === code));
+  const m = L().menu;
+  $("btnAnimals").textContent = m[0];
+  $("btnMachines").textContent = m[1];
+  $("btnCrops").textContent = m[2];
+  if (mode) showGame(mode);
+}
+
+/* ---------- Evenimente ---------- */
+document.querySelectorAll(".langs button").forEach(b => {
+  b.addEventListener("click", () => setLanguage(b.dataset.lang));
+});
+$("btnAnimals").addEventListener("click", () => showGame("animals"));
+$("btnMachines").addEventListener("click", () => showGame("machines"));
+$("btnCrops").addEventListener("click", () => showGame("crops"));
+$("homeBtn").addEventListener("click", showMenu);
+document.addEventListener("dblclick", e => e.preventDefault());
+
+setLanguage("ro");
+</script>
+</body>
+</html>

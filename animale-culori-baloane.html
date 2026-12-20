@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Jocul celor mici</title>
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; }
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  background: linear-gradient(#e8f7ff, #fff7e8);
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+#app { height: 100%; display: flex; flex-direction: column; align-items: center; padding: 12px; }
+
+/* Limbă - 3 butoane mari */
+.langs { display: flex; gap: 12px; width: 100%; max-width: 640px; }
+.langs button {
+  flex: 1; height: 90px; font-size: 48px; border: none; border-radius: 28px;
+  background: #fff; box-shadow: 0 6px 0 #d9d9d9; cursor: pointer;
+}
+.langs button.active { background: #ffcc66; box-shadow: 0 6px 0 #e0a030; }
+
+/* Meniu principal - 3 butoane mari */
+.main { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 22px; width: 100%; max-width: 640px; }
+.big {
+  height: 150px; font-size: 56px; font-weight: bold; border: none; border-radius: 36px;
+  color: #333; cursor: pointer; transition: transform .1s;
+  box-shadow: 0 10px 0 rgba(0,0,0,.12);
+}
+.big:active { transform: scale(0.96); }
+.big.animals { background: #ffe0a3; }
+.big.colors { background: #c8f2d6; }
+.big.balloons { background: #d6e4ff; }
+
+.topbar { width: 100%; max-width: 640px; display: flex; justify-content: space-between; align-items: center; }
+.home {
+  width: 110px; height: 90px; font-size: 52px; border: none; border-radius: 28px;
+  background: #fff; box-shadow: 0 6px 0 #d9d9d9; cursor: pointer;
+}
+
+/* Grilă jocuri */
+#game {
+  flex: 1; min-height: 0; width: 100%; max-width: 680px; margin-top: 12px; overflow: hidden; padding: 6px;
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; align-content: center;
+}
+.card {
+  border: none; border-radius: 32px; background: #fff; min-height: 0; min-width: 0; height: 100%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  cursor: pointer; box-shadow: 0 8px 0 #e6e6e6; transition: transform .1s;
+  font-size: min(30px, 4.5vh); font-weight: bold; color: #333;
+}
+.card:active { transform: scale(0.94); }
+.card .emoji { font-size: 84px; line-height: 1.1; }
+.card .swatch { width: 100px; height: 100px; border-radius: 50%; margin-bottom: 8px; }
+
+/* Feedback */
+#feedback {
+  width: 100%; max-width: 680px; min-height: 80px; margin-top: 12px;
+  background: #fff; border-radius: 28px; font-size: 36px; font-weight: bold;
+  display: flex; align-items: center; justify-content: center; padding: 10px; color: #444;
+}
+
+/* Baloane */
+#sky { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.balloon {
+  position: absolute; bottom: -180px; width: 130px; height: 160px; border-radius: 50% 50% 48% 48%;
+  cursor: pointer; pointer-events: auto; animation: rise linear forwards;
+  box-shadow: inset -14px -14px 0 rgba(0,0,0,.08);
+}
+.balloon::after {
+  content: ""; position: absolute; left: 50%; bottom: -40px; width: 2px; height: 40px; background: #888;
+}
+.balloon .label {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-size: 26px; font-weight: bold; color: rgba(0,0,0,.6);
+}
+.balloon.pop { animation: none; transform: scale(1.4); opacity: 0; transition: all .15s; }
+@keyframes rise { from { transform: translateY(0); } to { transform: translateY(calc(-100vh - 260px)); } }
+
+/* Confetti & stele */
+.piece {
+  position: fixed; width: 14px; height: 14px; border-radius: 3px; pointer-events: none; z-index: 50;
+  animation: fall 1.6s ease-in forwards;
+}
+@keyframes fall { to { transform: translate(var(--dx), 110vh) rotate(720deg); opacity: 0; } }
+.star {
+  position: fixed; font-size: 60px; pointer-events: none; z-index: 60;
+  animation: starUp 1.2s ease-out forwards;
+}
+@keyframes starUp { from { transform: scale(.3); opacity: 1; } to { transform: translateY(-160px) scale(1.4); opacity: 0; } }
+
+body.in-game .langs { padding-left: 120px; }
+#gameView, #game { min-height: 0; }
+.hidden { display: none !important; }
+
+/* Limbi: două rânduri compacte */
+button { font-family: inherit; }
+body { font-family: Arial, "Noto Sans SC", "Noto Sans Arabic", "Noto Sans Cyrillic", "Microsoft YaHei", "Segoe UI", Helvetica, sans-serif; }
+.langs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.langs button { height: 52px; font-size: 28px; border-radius: 18px; box-shadow: 0 4px 0 #d9d9d9; padding: 0; }
+.langs button.active { box-shadow: 0 4px 0 #e0a030; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="langs">
+    <button data-lang="ro" class="active" aria-label="Română">🇷🇴</button>
+    <button data-lang="en" aria-label="English">🇬🇧</button>
+    <button data-lang="de" aria-label="Deutsch">🇩🇪</button>
+    <button data-lang="zh" aria-label="中文">🇨🇳</button>
+    <button data-lang="ru" aria-label="Русский">🇷🇺</button>
+    <button data-lang="ar" aria-label="العربية">🇸🇦</button>
+  </div>
+
+  <div class="main" id="menu">
+    <button class="big animals" id="btnAnimals"></button>
+    <button class="big colors" id="btnColors"></button>
+    <button class="big balloons" id="btnBalloons"></button>
+  </div>
+
+  <div id="gameView" class="hidden" style="width:100%;flex:1;display:flex;flex-direction:column;align-items:center;">
+    <button class="home hidden" id="homeBtn" style="position:fixed;top:12px;left:12px;z-index:100;" aria-label="Home">🏠</button>
+    <div id="game"></div>
+    <div id="feedback" aria-live="polite"></div>
+  </div>
+</div>
+
+<div id="sky" class="hidden"></div>
+<button id="balloonHome" class="home hidden" style="position:fixed;top:12px;left:12px;z-index:100;" aria-label="Home">🏠</button>
+
+<script>
+/* ---------- Texte pe limbi ---------- */
+const T = {
+  ro: {
+    animals: "🐶 Animale", colors: "🌈 Culori", balloons: "🎈 Baloane",
+    pickAnimal: "Atinge un animăluț! 💛", pickColor: "Atinge o culoare! 🌈",
+    bravo: ["Bravo!", "Super!", "Minunat!"], speechLang: "ro-RO",
+    animalsList: [
+      { key: "dog",   emoji: "🐶", name: "Cățel",   sound: "Ham-ham!",  tts: "Cățel" },
+      { key: "cat",   emoji: "🐱", name: "Pisică",  sound: "Miau-miau!", tts: "Pisică" },
+      { key: "cow",   emoji: "🐮", name: "Vacă",    sound: "Muuu!",     tts: "Vacă" },
+      { key: "chick", emoji: "🐤", name: "Puișor",  sound: "Piu-piu!",  tts: "Puișor" },
+      { key: "pig",   emoji: "🐷", name: "Purcel",  sound: "Oinc-oinc!", tts: "Purcel" },
+      { key: "duck",  emoji: "🦆", name: "Rață",    sound: "Mac-mac!",  tts: "Rață" },
+      { key: "lion",  emoji: "🦁", name: "Leu",     sound: "Au-au!",     tts: "Leu" },
+      { key: "horse", emoji: "🐴", name: "Cal",     sound: "Hi-hi!",     tts: "Cal" },
+      { key: "sheep", emoji: "🐑", name: "Oaie",    sound: "Bee-bee!",   tts: "Oaie" }
+    ],
+    colorsList: [
+      { name: "Roșu", value: "#f04444" }, { name: "Galben", value: "#f8d329" },
+      { name: "Albastru", value: "#279fe4" }, { name: "Verde", value: "#39b96a" },
+      { name: "Portocaliu", value: "#ff8c2a" }, { name: "Roz", value: "#ff7fbf" },
+      { name: "Mov", value: "#b197fc" }, { name: "Turcoaz", value: "#38d9c0" }, { name: "Maro", value: "#b07a4f" }
+    ]
+  },
+  en: {
+    animals: "🐶 Animals", colors: "🌈 Colors", balloons: "🎈 Balloons",
+    pickAnimal: "Touch an animal! 💛", pickColor: "Touch a color! 🌈",
+    bravo: ["Great!", "Super!", "Wonderful!"], speechLang: "en-US",
+    animalsList: [
+      { key: "dog",   emoji: "🐶", name: "Dog",   sound: "Woof-woof!", tts: "Dog" },
+      { key: "cat",   emoji: "🐱", name: "Cat",   sound: "Meow-meow!", tts: "Cat" },
+      { key: "cow",   emoji: "🐮", name: "Cow",   sound: "Moo!",       tts: "Cow" },
+      { key: "chick", emoji: "🐤", name: "Chick", sound: "Peep-peep!", tts: "Chick" },
+      { key: "pig",   emoji: "🐷", name: "Pig",   sound: "Oink-oink!", tts: "Pig" },
+      { key: "duck",  emoji: "🦆", name: "Duck",  sound: "Quack-quack!", tts: "Duck" },
+      { key: "lion",  emoji: "🦁", name: "Lion",  sound: "Roar!",      tts: "Lion" },
+      { key: "horse", emoji: "🐴", name: "Horse", sound: "Neigh!",     tts: "Horse" },
+      { key: "sheep", emoji: "🐑", name: "Sheep", sound: "Baa-baa!",   tts: "Sheep" }
+    ],
+    colorsList: [
+      { name: "Red", value: "#f04444" }, { name: "Yellow", value: "#f8d329" },
+      { name: "Blue", value: "#279fe4" }, { name: "Green", value: "#39b96a" },
+      { name: "Orange", value: "#ff8c2a" }, { name: "Pink", value: "#ff7fbf" },
+      { name: "Purple", value: "#b197fc" }, { name: "Turquoise", value: "#38d9c0" }, { name: "Brown", value: "#b07a4f" }
+    ]
+  },
+  de: {
+    animals: "🐶 Tiere", colors: "🌈 Farben", balloons: "🎈 Luftballons",
+    pickAnimal: "Berühre ein Tier! 💛", pickColor: "Berühre eine Farbe! 🌈",
+    bravo: ["Toll!", "Super!", "Prima!"], speechLang: "de-DE",
+    animalsList: [
+      { key: "dog",   emoji: "🐶", name: "Hund",    sound: "Wau-wau!",  tts: "Hund" },
+      { key: "cat",   emoji: "🐱", name: "Katze",   sound: "Miau-miau!", tts: "Katze" },
+      { key: "cow",   emoji: "🐮", name: "Kuh",     sound: "Muh!",      tts: "Kuh" },
+      { key: "chick", emoji: "🐤", name: "Küken",   sound: "Piep-piep!", tts: "Küken" },
+      { key: "pig",   emoji: "🐷", name: "Schwein", sound: "Oink-oink!", tts: "Schwein" },
+      { key: "duck",  emoji: "🦆", name: "Ente",    sound: "Quak-quak!", tts: "Ente" },
+      { key: "lion",  emoji: "🦁", name: "Löwe",    sound: "Brüll!",     tts: "Löwe" },
+      { key: "horse", emoji: "🐴", name: "Pferd",   sound: "Wieher!",    tts: "Pferd" },
+      { key: "sheep", emoji: "🐑", name: "Schaf",   sound: "Mäh-mäh!",   tts: "Schaf" }
+    ],
+    colorsList: [
+      { name: "Rot", value: "#f04444" }, { name: "Gelb", value: "#f8d329" },
+      { name: "Blau", value: "#279fe4" }, { name: "Grün", value: "#39b96a" },
+      { name: "Orange", value: "#ff8c2a" }, { name: "Rosa", value: "#ff7fbf" },
+      { name: "Lila", value: "#b197fc" }, { name: "Türkis", value: "#38d9c0" }, { name: "Braun", value: "#b07a4f" }
+    ]
+  },
+  zh: {
+    animals: "🐶 动物", colors: "🌈 颜色", balloons: "🎈 气球",
+    pickAnimal: "触摸小动物！💛", pickColor: "触摸一种颜色！🌈",
+    bravo: ["棒极了！", "太好了！", "真棒！"], speechLang: "zh-CN",
+    animalsList: [
+      { key: "dog",   emoji: "🐶", name: "小狗",   sound: "汪汪！",  tts: "小狗" },
+      { key: "cat",   emoji: "🐱", name: "小猫",  sound: "喵喵！", tts: "小猫" },
+      { key: "cow",   emoji: "🐮", name: "奶牛",    sound: "哞哞！",     tts: "奶牛" },
+      { key: "chick", emoji: "🐤", name: "小鸡",  sound: "叽叽！",  tts: "小鸡" },
+      { key: "pig",   emoji: "🐷", name: "小猪",  sound: "哼哼！", tts: "小猪" },
+      { key: "duck",  emoji: "🦆", name: "鸭子",    sound: "嘎嘎！",  tts: "鸭子" },
+      { key: "lion",  emoji: "🦁", name: "狮子",     sound: "吼！",     tts: "狮子" },
+      { key: "horse", emoji: "🐴", name: "马",     sound: "咴咴！",     tts: "马" },
+      { key: "sheep", emoji: "🐑", name: "绵羊",    sound: "咩咩！",   tts: "绵羊" }
+    ],
+    colorsList: [
+      { name: "红色", value: "#f04444" }, { name: "黄色", value: "#f8d329" },
+      { name: "蓝色", value: "#279fe4" }, { name: "绿色", value: "#39b96a" },
+      { name: "橙色", value: "#ff8c2a" }, { name: "粉色", value: "#ff7fbf" },
+      { name: "紫色", value: "#b197fc" }, { name: "青绿色", value: "#38d9c0" }, { name: "棕色", value: "#b07a4f" }
+    ]
+  },
+  ru: {
+    animals: "🐶 Животные", colors: "🌈 Цвета", balloons: "🎈 Шарики",
+    pickAnimal: "Коснись зверька! 💛", pickColor: "Коснись цвета! 🌈",
+    bravo: ["Браво!", "Супер!", "Отлично!"], speechLang: "ru-RU",
+    animalsList: [
+      { key: "dog",   emoji: "🐶", name: "Щенок",   sound: "Гав-гав!",  tts: "Щенок" },
+      { key: "cat",   emoji: "🐱", name: "Кошка",  sound: "Мяу-мяу!", tts: "Кошка" },
+      { key: "cow",   emoji: "🐮", name: "Корова",    sound: "Му-у!",     tts: "Корова" },
+      { key: "chick", emoji: "🐤", name: "Цыплёнок",  sound: "Пи-пи!",  tts: "Цыплёнок" },
+      { key: "pig",   emoji: "🐷", name: "Поросёнок",  sound: "Хрю-хрю!", tts: "Поросёнок" },
+      { key: "duck",  emoji: "🦆", name: "Утка",    sound: "Кря-кря!",  tts: "Утка" },
+      { key: "lion",  emoji: "🦁", name: "Лев",     sound: "Р-р-р!",     tts: "Лев" },
+      { key: "horse", emoji: "🐴", name: "Лошадь",     sound: "И-го-го!",     tts: "Лошадь" },
+      { key: "sheep", emoji: "🐑", name: "Овца",    sound: "Бе-бе!",   tts: "Овца" }
+    ],
+    colorsList: [
+      { name: "Красный", value: "#f04444" }, { name: "Жёлтый", value: "#f8d329" },
+      { name: "Синий", value: "#279fe4" }, { name: "Зелёный", value: "#39b96a" },
+      { name: "Оранжевый", value: "#ff8c2a" }, { name: "Розовый", value: "#ff7fbf" },
+      { name: "Фиолетовый", value: "#b197fc" }, { name: "Бирюзовый", value: "#38d9c0" }, { name: "Коричневый", value: "#b07a4f" }
+    ]
+  },
+  ar: {
+    animals: "🐶 حيوانات", colors: "🌈 ألوان", balloons: "🎈 بالونات",
+    pickAnimal: "المس حيوانًا! 💛", pickColor: "المس لونًا! 🌈",
+    bravo: ["برافو!", "رائع!", "ممتاز!"], speechLang: "ar-SA",
+    animalsList: [
+      { key: "dog",   emoji: "🐶", name: "جرو",   sound: "هاو هاو!",  tts: "جرو" },
+      { key: "cat",   emoji: "🐱", name: "قطة",  sound: "مياو مياو!", tts: "قطة" },
+      { key: "cow",   emoji: "🐮", name: "بقرة",    sound: "مووو!",     tts: "بقرة" },
+      { key: "chick", emoji: "🐤", name: "فرخ دجاج",  sound: "بيب بيب!",  tts: "فرخ دجاج" },
+      { key: "pig",   emoji: "🐷", name: "خنزير صغير",  sound: "أوينك أوينك!", tts: "خنزير صغير" },
+      { key: "duck",  emoji: "🦆", name: "بطة",    sound: "واك واك!",  tts: "بطة" },
+      { key: "lion",  emoji: "🦁", name: "أسد",     sound: "زئير!",     tts: "أسد" },
+      { key: "horse", emoji: "🐴", name: "حصان",     sound: "هيّ هيّ!",     tts: "حصان" },
+      { key: "sheep", emoji: "🐑", name: "خروف",    sound: "ماع ماع!",   tts: "خروف" }
+    ],
+    colorsList: [
+      { name: "أحمر", value: "#f04444" }, { name: "أصفر", value: "#f8d329" },
+      { name: "أزرق", value: "#279fe4" }, { name: "أخضر", value: "#39b96a" },
+      { name: "برتقالي", value: "#ff8c2a" }, { name: "وردي", value: "#ff7fbf" },
+      { name: "بنفسجي", value: "#b197fc" }, { name: "فيروزي", value: "#38d9c0" }, { name: "بني", value: "#b07a4f" }
+    ]
+  }
+};
+
+// Paletă extinsă pentru baloane (9 culori, în fiecare limbă)
+const BALLOON_PALETTE = {
+  ro: [
+    { name: "Roșu", value: "#ff6b6b" }, { name: "Galben", value: "#ffd93d" },
+    { name: "Albastru", value: "#4dabf7" }, { name: "Verde", value: "#51cf66" },
+    { name: "Portocaliu", value: "#ff922b" }, { name: "Roz", value: "#ff8fd0" },
+    { name: "Mov", value: "#b197fc" }, { name: "Turcoaz", value: "#38d9c0" },
+    { name: "Maro", value: "#b07a4f" }
+  ],
+  en: [
+    { name: "Red", value: "#ff6b6b" }, { name: "Yellow", value: "#ffd93d" },
+    { name: "Blue", value: "#4dabf7" }, { name: "Green", value: "#51cf66" },
+    { name: "Orange", value: "#ff922b" }, { name: "Pink", value: "#ff8fd0" },
+    { name: "Purple", value: "#b197fc" }, { name: "Turquoise", value: "#38d9c0" },
+    { name: "Brown", value: "#b07a4f" }
+  ],
+  de: [
+    { name: "Rot", value: "#ff6b6b" }, { name: "Gelb", value: "#ffd93d" },
+    { name: "Blau", value: "#4dabf7" }, { name: "Grün", value: "#51cf66" },
+    { name: "Orange", value: "#ff922b" }, { name: "Rosa", value: "#ff8fd0" },
+    { name: "Lila", value: "#b197fc" }, { name: "Türkis", value: "#38d9c0" },
+    { name: "Braun", value: "#b07a4f" }
+  ],
+  zh: [
+    { name: "红色", value: "#ff6b6b" }, { name: "黄色", value: "#ffd93d" },
+    { name: "蓝色", value: "#4dabf7" }, { name: "绿色", value: "#51cf66" },
+    { name: "橙色", value: "#ff922b" }, { name: "粉色", value: "#ff8fd0" },
+    { name: "紫色", value: "#b197fc" }, { name: "青绿色", value: "#38d9c0" },
+    { name: "棕色", value: "#b07a4f" }
+  ],
+  ru: [
+    { name: "Красный", value: "#ff6b6b" }, { name: "Жёлтый", value: "#ffd93d" },
+    { name: "Синий", value: "#4dabf7" }, { name: "Зелёный", value: "#51cf66" },
+    { name: "Оранжевый", value: "#ff922b" }, { name: "Розовый", value: "#ff8fd0" },
+    { name: "Фиолетовый", value: "#b197fc" }, { name: "Бирюзовый", value: "#38d9c0" },
+    { name: "Коричневый", value: "#b07a4f" }
+  ],
+  ar: [
+    { name: "أحمر", value: "#ff6b6b" }, { name: "أصفر", value: "#ffd93d" },
+    { name: "أزرق", value: "#4dabf7" }, { name: "أخضر", value: "#51cf66" },
+    { name: "برتقالي", value: "#ff922b" }, { name: "وردي", value: "#ff8fd0" },
+    { name: "بنفسجي", value: "#b197fc" }, { name: "فيروزي", value: "#38d9c0" },
+    { name: "بني", value: "#b07a4f" }
+  ]
+};
+
+let lang = "ro";
+const $ = id => document.getElementById(id);
+const L = () => T[lang];
+
+/* ---------- Voce (text-to-speech) ---------- */
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = L().speechLang;
+  u.rate = 0.85; u.pitch = 1.3;
+  const voice = speechSynthesis.getVoices().find(v => v.lang.replace("_", "-").startsWith(L().speechLang.slice(0, 2)));
+  if (voice) u.voice = voice;
+  speechSynthesis.speak(u);
+}
+
+/* ---------- Sunete ---------- */
+// Dacă există fișiere reale în folderul sounds/ (ex. sounds/dog.mp3), ele se folosesc.
+// Altfel se redă un sunet sintetizat, apropiat de cel real.
+const AC = new (window.AudioContext || window.webkitAudioContext)();
+const audioCache = {};
+const SYNTH = {
+  dog:   { type: "sawtooth", from: 400, to: 250, dur: 0.18, reps: 2, gap: 0.25 },
+  cat:   { type: "triangle", from: 600, to: 900, dur: 0.5,  reps: 1, gap: 0 },
+  cow:   { type: "sawtooth", from: 120, to: 160, dur: 0.9,  reps: 1, gap: 0 },
+  chick: { type: "sine",     from: 2200, to: 2600, dur: 0.08, reps: 3, gap: 0.12 },
+  pig:   { type: "square",   from: 300, to: 220, dur: 0.14, reps: 3, gap: 0.12 },
+  duck:  { type: "square",   from: 700, to: 450, dur: 0.12, reps: 3, gap: 0.14 },
+  lion:  { type: "sawtooth", from: 180, to: 90,  dur: 0.9,  reps: 1, gap: 0 },
+  horse: { type: "sawtooth", from: 900, to: 1200, dur: 0.35, reps: 1, gap: 0 },
+  sheep: { type: "triangle", from: 500, to: 350, dur: 0.18, reps: 3, gap: 0.12 }
+};
+
+function playSynth(key) {
+  const p = SYNTH[key]; if (!p) return;
+  if (AC.state === "suspended") AC.resume();
+  for (let r = 0; r < p.reps; r++) {
+    const t0 = AC.currentTime + r * (p.dur + p.gap);
+    const osc = AC.createOscillator(), g = AC.createGain();
+    osc.type = p.type;
+    osc.frequency.setValueAtTime(p.from, t0);
+    osc.frequency.linearRampToValueAtTime(p.to, t0 + p.dur);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.3, t0 + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + p.dur);
+    osc.connect(g).connect(AC.destination);
+    osc.start(t0); osc.stop(t0 + p.dur + 0.05);
+  }
+}
+
+function playAnimalSound(key) {
+  if (audioCache[key] === false) return playSynth(key);
+  if (!audioCache[key]) {
+    const a = new Audio("sounds/" + key + ".mp3");
+    a.oncanplaythrough = () => { audioCache[key] = a; };
+    a.onerror = () => { audioCache[key] = false; };
+    audioCache[key] = null;
+    a.load();
+    return playSynth(key);
+  }
+  const a = audioCache[key].cloneNode();
+  a.play().catch(() => playSynth(key));
+}
+
+function playPop() {
+  if (AC.state === "suspended") AC.resume();
+  const len = AC.sampleRate * 0.15;
+  const buf = AC.createBuffer(1, len, AC.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = AC.createBufferSource(); src.buffer = buf;
+  const g = AC.createGain(); g.gain.value = 0.6;
+  src.connect(g).connect(AC.destination); src.start();
+}
+
+/* ---------- Animații de felicitare ---------- */
+const CONFETTI_COLORS = ["#ff5c5c", "#ffd23f", "#3ec1ff", "#4ddf8a", "#ff9ff3", "#ffa53f"];
+function celebrate(x, y) {
+  for (let i = 0; i < 28; i++) {
+    const p = document.createElement("div");
+    p.className = "piece";
+    p.style.left = x + "px"; p.style.top = y + "px";
+    p.style.background = CONFETTI_COLORS[i % CONFETTI_COLORS.length];
+    p.style.setProperty("--dx", (Math.random() * 500 - 250) + "px");
+    p.style.animationDelay = (Math.random() * 0.2) + "s";
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 2000);
+  }
+  const s = document.createElement("div");
+  s.className = "star";
+  s.textContent = ["⭐", "🌟", "✨"][Math.floor(Math.random() * 3)];
+  s.style.left = (x - 30) + "px"; s.style.top = (y - 30) + "px";
+  document.body.appendChild(s);
+  setTimeout(() => s.remove(), 1300);
+}
+function randomBravo() {
+  const arr = L().bravo;
+  return arr[Math.floor(Math.random() * arr.length)];
+}
+function center(el) {
+  const r = el.getBoundingClientRect();
+  return [r.left + r.width / 2, r.top + r.height / 2];
+}
+
+/* ---------- Ecrane ---------- */
+function setLanguage(code) {
+  lang = code;
+  document.querySelectorAll(".langs button").forEach(b => b.classList.toggle("active", b.dataset.lang === code));
+  $("btnAnimals").textContent = L().animals;
+  $("btnColors").textContent = L().colors;
+  $("btnBalloons").textContent = L().balloons;
+  document.documentElement.lang = code;
+  document.documentElement.dir = code === "ar" ? "rtl" : "ltr";
+  if (!$("gameView").classList.contains("hidden")) {
+    const current = $("game").dataset.mode;
+    if (current === "animals") showAnimals(); else if (current === "colors") showColors();
+  }
+}
+
+function showMenu() {
+  stopBalloons();
+  document.body.classList.remove("in-game");
+  $("homeBtn").classList.add("hidden");
+  $("gameView").classList.add("hidden");
+  $("menu").classList.remove("hidden");
+  $("sky").classList.add("hidden");
+}
+
+function showAnimals() {
+  stopBalloons();
+  document.body.classList.add("in-game");
+  $("homeBtn").classList.remove("hidden");
+  $("menu").classList.add("hidden");
+  $("gameView").classList.remove("hidden");
+  const game = $("game"); game.innerHTML = ""; game.dataset.mode = "animals";
+  game.style.gridTemplateColumns = "repeat(3, 1fr)";
+  $("feedback").textContent = L().pickAnimal;
+  L().animalsList.forEach(a => {
+    const b = document.createElement("button");
+    b.className = "card"; b.type = "button";
+    b.innerHTML = '<span class="emoji" style="font-size:min(64px,10vh);">' + a.emoji + '</span><span>' + a.name + '</span>';
+    b.addEventListener("click", e => {
+      const [x, y] = center(b);
+      playAnimalSound(a.key);
+      setTimeout(() => speak(a.tts), 600);
+      $("feedback").textContent = a.emoji + " " + a.sound + " ⭐";
+      celebrate(x, y);
+    });
+    game.appendChild(b);
+  });
+}
+
+function showColors() {
+  stopBalloons();
+  document.body.classList.add("in-game");
+  $("homeBtn").classList.remove("hidden");
+  $("menu").classList.add("hidden");
+  $("gameView").classList.remove("hidden");
+  const game = $("game"); game.innerHTML = ""; game.dataset.mode = "colors";
+  game.style.gridTemplateColumns = "repeat(3, 1fr)";
+  $("feedback").textContent = L().pickColor;
+  L().colorsList.forEach(c => {
+    const b = document.createElement("button");
+    b.className = "card"; b.type = "button";
+    b.innerHTML = '<span class="swatch" style="background:' + c.value + ';width:min(80px,11vh);height:min(80px,11vh);"></span><span>' + c.name + '</span>';
+    b.addEventListener("click", () => {
+      const [x, y] = center(b);
+      $("feedback").textContent = "🌟 " + c.name + "!";
+      speak(c.name);
+      celebrate(x, y);
+    });
+    game.appendChild(b);
+  });
+}
+
+/* ---------- Baloane ---------- */
+let balloonTimer = null;
+const BALLOON_COLORS = ["#ff7b7b", "#ffd86b", "#7ec8ff", "#7fe3a0", "#ffb3e6", "#ffb366"];
+
+function startBalloons() {
+  $("menu").classList.add("hidden");
+  $("gameView").classList.add("hidden");
+  $("sky").classList.remove("hidden");
+  $("game").dataset.mode = "balloons";
+  $("balloonHome").classList.remove("hidden");
+  document.body.classList.add("in-game");
+  for (let i = 0; i < 4; i++) spawnBalloon();
+  balloonTimer = setInterval(spawnBalloon, 1400);
+}
+
+function stopBalloons() {
+  clearInterval(balloonTimer);
+  $("sky").innerHTML = "";
+  $("sky").classList.add("hidden");
+  $("balloonHome").classList.add("hidden");
+}
+
+function spawnBalloon() {
+  const sky = $("sky");
+  if (sky.childElementCount > 10) return;
+  const palette = BALLOON_PALETTE[lang];
+  const idx = Math.floor(Math.random() * palette.length);
+  const colorObj = palette[idx];
+  const b = document.createElement("div");
+  b.className = "balloon";
+  b.style.left = (Math.random() * (window.innerWidth - 130)) + "px";
+  b.style.background = colorObj.value;
+  b.style.animationDuration = (9 + Math.random() * 6) + "s";
+  b.innerHTML = '<span class="label">' + colorObj.name + '</span>';
+  b.addEventListener("pointerdown", e => {
+    if (b.classList.contains("pop")) return;
+    b.classList.add("pop");
+    playPop();
+    celebrate(e.clientX, e.clientY);
+    speak(colorObj.name + " " + randomBravo().replace("!", ""));
+    setTimeout(() => b.remove(), 160);
+  });
+  b.addEventListener("animationend", () => b.remove());
+  sky.appendChild(b);
+}
+
+/* ---------- Evenimente ---------- */
+document.querySelectorAll(".langs button").forEach(b => {
+  b.addEventListener("click", () => setLanguage(b.dataset.lang));
+});
+$("btnAnimals").addEventListener("click", showAnimals);
+$("btnColors").addEventListener("click", showColors);
+$("btnBalloons").addEventListener("click", startBalloons);
+$("homeBtn").addEventListener("click", showMenu);
+$("balloonHome").addEventListener("click", showMenu);
+
+// Evită zoom accidental pe dublu-tap
+document.addEventListener("dblclick", e => e.preventDefault());
+
+setLanguage("ro");
+</script>
+</body>
+</html>

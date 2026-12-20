@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Jocul celor mici</title>
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; }
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  background: linear-gradient(#e8f7ff, #fff7e8);
+  overflow: hidden;
+  user-select: none; -webkit-user-select: none;
+  touch-action: manipulation;
+}
+#app { height: 100%; display: flex; flex-direction: column; align-items: center; padding: 12px; gap: 12px; }
+
+.topbar { display: flex; gap: 12px; width: 100%; max-width: 760px; align-items: stretch; }
+.home {
+  width: 110px; height: 90px; font-size: 52px; border: none; border-radius: 28px;
+  background: #fff; box-shadow: 0 6px 0 #d9d9d9; cursor: pointer; flex: none;
+}
+.langs { display: flex; gap: 12px; flex: 1; }
+.langs button {
+  flex: 1; height: 90px; font-size: 48px; border: none; border-radius: 28px;
+  background: #fff; box-shadow: 0 6px 0 #d9d9d9; cursor: pointer;
+}
+.langs button.active { background: #ffcc66; box-shadow: 0 6px 0 #e0a030; }
+
+#menu {
+  flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 22px;
+  width: 100%; max-width: 640px;
+}
+.big {
+  height: 150px; font-size: 48px; font-weight: bold; border: none; border-radius: 36px;
+  color: #333; cursor: pointer; transition: transform .1s; box-shadow: 0 10px 0 rgba(0,0,0,.12);
+}
+.big:active { transform: scale(0.96); }
+.big.jobs { background: #d6e4ff; }
+.big.tools { background: #ffe0a3; }
+.big.equipment { background: #c8f2d6; }
+
+#gameView { flex: 1; min-height: 0; width: 100%; max-width: 760px; display: flex; flex-direction: column; gap: 12px; }
+#grid {
+  flex: 1; min-height: 0; display: grid;
+  grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 14px;
+}
+.card {
+  border: none; border-radius: 32px; background: #fff; min-height: 0; min-width: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  cursor: pointer; box-shadow: 0 8px 0 #e6e6e6; transition: transform .1s;
+  color: #333; font-weight: bold; padding: 6px; overflow: hidden;
+  font-size: min(5vh, 6vw);
+}
+.card:active { transform: scale(0.94); }
+.card .emoji { font-size: min(16vh, 16vw); line-height: 1.1; }
+.card .label { display: block; width: 100%; text-align: center; line-height: 1.1; overflow-wrap: anywhere; hyphens: auto; }
+
+#feedback {
+  width: 100%; min-height: 70px; background: #fff; border-radius: 28px;
+  font-size: min(6vh, 36px); font-weight: bold; color: #444;
+  display: flex; align-items: center; justify-content: center; padding: 10px;
+}
+
+.piece {
+  position: fixed; width: 14px; height: 14px; border-radius: 3px; pointer-events: none; z-index: 50;
+  animation: fall 1.6s ease-in forwards;
+}
+@keyframes fall { to { transform: translate(var(--dx), 110vh) rotate(720deg); opacity: 0; } }
+.star {
+  position: fixed; font-size: 60px; pointer-events: none; z-index: 60;
+  animation: starUp 1.2s ease-out forwards;
+}
+@keyframes starUp { from { transform: scale(.3); opacity: 1; } to { transform: translateY(-160px) scale(1.4); opacity: 0; } }
+.hidden { display: none !important; }
+
+/* Limbi: două rânduri compacte */
+button { font-family: inherit; }
+body { font-family: Arial, "Noto Sans SC", "Noto Sans Arabic", "Noto Sans Cyrillic", "Microsoft YaHei", "Segoe UI", Helvetica, sans-serif; }
+.topbar { align-items: center; }
+.home { height: 112px; }
+.langs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; flex: 1; }
+.langs button { height: 52px; font-size: 28px; border-radius: 18px; box-shadow: 0 4px 0 #d9d9d9; padding: 0; }
+.langs button.active { box-shadow: 0 4px 0 #e0a030; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div class="topbar">
+    <button class="home hidden" id="homeBtn" aria-label="Home">🏠</button>
+    <div class="langs">
+      <button data-lang="ro" class="active" aria-label="Română">🇷🇴</button>
+      <button data-lang="en" aria-label="English">🇬🇧</button>
+      <button data-lang="de" aria-label="Deutsch">🇩🇪</button>
+      <button data-lang="zh" aria-label="中文">🇨🇳</button>
+      <button data-lang="ru" aria-label="Русский">🇷🇺</button>
+      <button data-lang="ar" aria-label="العربية">🇸🇦</button>
+    </div>
+  </div>
+
+  <div id="menu">
+    <button class="big jobs" id="btnJobs"></button>
+    <button class="big tools" id="btnTools"></button>
+    <button class="big equipment" id="btnEquipment"></button>
+  </div>
+
+  <div id="gameView" class="hidden">
+    <div id="grid"></div>
+    <div id="feedback" aria-live="polite"></div>
+  </div>
+</div>
+
+<script>
+const CONTENT = {
+  ro: {
+    menu: ["👨‍🚒 Meserii", "🧰 Unelte", "🦺 Echipamente"],
+    prompt: { jobs: "Atinge o meserie! 👨‍🚒", tools: "Atinge o unealtă! 🧰", equipment: "Atinge un echipament! 🦺" },
+    bravo: ["Bravo!", "Super!", "Minunat!"],
+    speech: "ro-RO",
+    jobs: [
+      { e: "👨‍🚒", n: "Pompier" }, { e: "👨‍⚕️", n: "Doctor" }, { e: "👩‍🏫", n: "Profesoară" },
+      { e: "👮", n: "Polițist" }, { e: "👨‍🍳", n: "Bucătar" }, { e: "👷", n: "Constructor" },
+      { e: "👨‍🌾", n: "Fermier" }, { e: "👩‍✈️", n: "Pilot" }, { e: "🧑‍🎨", n: "Pictor" }
+    ],
+    tools: [
+      { e: "🔨", n: "Ciocan" }, { e: "🪛", n: "Șurubelniță" }, { e: "🔧", n: "Cheie" },
+      { e: "🪚", n: "Ferăstrău" }, { e: "📏", n: "Riglă" }, { e: "✂️", n: "Foarfece" },
+      { e: "🪜", n: "Scară" }, { e: "🪣", n: "Găleată" }, { e: "🧲", n: "Magnet" }
+    ],
+    equipment: [
+      { e: "⛑️", n: "Cască" }, { e: "🦺", n: "Vestă" }, { e: "🥽", n: "Ochelari" },
+      { e: "🧤", n: "Mănuși" }, { e: "👢", n: "Cizme" }, { e: "🥼", n: "Halat" },
+      { e: "🧯", n: "Stingător" }, { e: "🔦", n: "Lanternă" }, { e: "🩺", n: "Stetoscop" }
+    ]
+  },
+  en: {
+    menu: ["👨‍🚒 Jobs", "🧰 Tools", "🦺 Equipment"],
+    prompt: { jobs: "Touch a job! 👨‍🚒", tools: "Touch a tool! 🧰", equipment: "Touch a piece of equipment! 🦺" },
+    bravo: ["Great!", "Super!", "Wonderful!"],
+    speech: "en-US",
+    jobs: [
+      { e: "👨‍🚒", n: "Firefighter" }, { e: "👨‍⚕️", n: "Doctor" }, { e: "👩‍🏫", n: "Teacher" },
+      { e: "👮", n: "Police officer" }, { e: "👨‍🍳", n: "Cook" }, { e: "👷", n: "Builder" },
+      { e: "👨‍🌾", n: "Farmer" }, { e: "👩‍✈️", n: "Pilot" }, { e: "🧑‍🎨", n: "Painter" }
+    ],
+    tools: [
+      { e: "🔨", n: "Hammer" }, { e: "🪛", n: "Screwdriver" }, { e: "🔧", n: "Wrench" },
+      { e: "🪚", n: "Saw" }, { e: "📏", n: "Ruler" }, { e: "✂️", n: "Scissors" },
+      { e: "🪜", n: "Ladder" }, { e: "🪣", n: "Bucket" }, { e: "🧲", n: "Magnet" }
+    ],
+    equipment: [
+      { e: "⛑️", n: "Helmet" }, { e: "🦺", n: "Vest" }, { e: "🥽", n: "Goggles" },
+      { e: "🧤", n: "Gloves" }, { e: "👢", n: "Boots" }, { e: "🥼", n: "Lab coat" },
+      { e: "🧯", n: "Extinguisher" }, { e: "🔦", n: "Flashlight" }, { e: "🩺", n: "Stethoscope" }
+    ]
+  },
+  de: {
+    menu: ["👨‍🚒 Berufe", "🧰 Werkzeuge", "🦺 Ausrüstung"],
+    prompt: { jobs: "Berühre einen Beruf! 👨‍🚒", tools: "Berühre ein Werkzeug! 🧰", equipment: "Berühre eine Ausrüstung! 🦺" },
+    bravo: ["Toll!", "Super!", "Prima!"],
+    speech: "de-DE",
+    jobs: [
+      { e: "👨‍🚒", n: "Feuerwehrmann" }, { e: "👨‍⚕️", n: "Arzt" }, { e: "👩‍🏫", n: "Lehrerin" },
+      { e: "👮", n: "Polizist" }, { e: "👨‍🍳", n: "Koch" }, { e: "👷", n: "Bauarbeiter" },
+      { e: "👨‍🌾", n: "Bauer" }, { e: "👩‍✈️", n: "Pilotin" }, { e: "🧑‍🎨", n: "Malerin" }
+    ],
+    tools: [
+      { e: "🔨", n: "Hammer" }, { e: "🪛", n: "Schraubendreher" }, { e: "🔧", n: "Schlüssel" },
+      { e: "🪚", n: "Säge" }, { e: "📏", n: "Lineal" }, { e: "✂️", n: "Schere" },
+      { e: "🪜", n: "Leiter" }, { e: "🪣", n: "Eimer" }, { e: "🧲", n: "Magnet" }
+    ],
+    equipment: [
+      { e: "⛑️", n: "Helm" }, { e: "🦺", n: "Warnweste" }, { e: "🥽", n: "Schutzbrille" },
+      { e: "🧤", n: "Handschuhe" }, { e: "👢", n: "Stiefel" }, { e: "🥼", n: "Kittel" },
+      { e: "🧯", n: "Feuerlöscher" }, { e: "🔦", n: "Taschenlampe" }, { e: "🩺", n: "Stethoskop" }
+    ]
+  },
+  zh: {
+    menu: ["👨‍🚒 职业", "🧰 工具", "🦺 装备"],
+    prompt: { jobs: "点一点！ 👨‍🚒", tools: "点一点！ 🧰", equipment: "点一点！ 🦺" },
+    bravo: ["棒极了！", "太好了！", "真棒！"],
+    speech: "zh-CN",
+    jobs: [
+      { e: "👨‍🚒", n: "消防员" }, { e: "👨‍⚕️", n: "医生" }, { e: "👩‍🏫", n: "女老师" },
+      { e: "👮", n: "警察" }, { e: "👨‍🍳", n: "厨师" }, { e: "👷", n: "建筑工人" },
+      { e: "👨‍🌾", n: "农夫" }, { e: "👩‍✈️", n: "飞行员" }, { e: "🧑‍🎨", n: "画家" }
+    ],
+    tools: [
+      { e: "🔨", n: "锤子" }, { e: "🪛", n: "螺丝刀" }, { e: "🔧", n: "扳手" },
+      { e: "🪚", n: "锯" }, { e: "📏", n: "尺子" }, { e: "✂️", n: "剪刀" },
+      { e: "🪜", n: "梯子" }, { e: "🪣", n: "水桶" }, { e: "🧲", n: "磁铁" }
+    ],
+    equipment: [
+      { e: "⛑️", n: "头盔" }, { e: "🦺", n: "背心" }, { e: "🥽", n: "护目镜" },
+      { e: "🧤", n: "手套" }, { e: "👢", n: "长靴" }, { e: "🥼", n: "实验服" },
+      { e: "🧯", n: "灭火器" }, { e: "🔦", n: "手电筒" }, { e: "🩺", n: "听诊器" }
+    ]
+  },
+  ru: {
+    menu: ["👨‍🚒 Профессии", "🧰 Инструменты", "🦺 Снаряжение"],
+    prompt: { jobs: "Коснись! 👨‍🚒", tools: "Коснись! 🧰", equipment: "Коснись! 🦺" },
+    bravo: ["Браво!", "Супер!", "Отлично!"],
+    speech: "ru-RU",
+    jobs: [
+      { e: "👨‍🚒", n: "Пожарный" }, { e: "👨‍⚕️", n: "Врач" }, { e: "👩‍🏫", n: "Учительница" },
+      { e: "👮", n: "Полицейский" }, { e: "👨‍🍳", n: "Повар" }, { e: "👷", n: "Строитель" },
+      { e: "👨‍🌾", n: "Фермер" }, { e: "👩‍✈️", n: "Пилот" }, { e: "🧑‍🎨", n: "Художник" }
+    ],
+    tools: [
+      { e: "🔨", n: "Молоток" }, { e: "🪛", n: "Отвёртка" }, { e: "🔧", n: "Гаечный ключ" },
+      { e: "🪚", n: "Пила" }, { e: "📏", n: "Линейка" }, { e: "✂️", n: "Ножницы" },
+      { e: "🪜", n: "Лестница" }, { e: "🪣", n: "Ведро" }, { e: "🧲", n: "Магнит" }
+    ],
+    equipment: [
+      { e: "⛑️", n: "Каска" }, { e: "🦺", n: "Жилет" }, { e: "🥽", n: "Очки" },
+      { e: "🧤", n: "Перчатки" }, { e: "👢", n: "Сапоги" }, { e: "🥼", n: "Халат" },
+      { e: "🧯", n: "Огнетушитель" }, { e: "🔦", n: "Фонарик" }, { e: "🩺", n: "Стетоскоп" }
+    ]
+  },
+  ar: {
+    menu: ["👨‍🚒 المهن", "🧰 أدوات", "🦺 معدات"],
+    prompt: { jobs: "المس! 👨‍🚒", tools: "المس! 🧰", equipment: "المس! 🦺" },
+    bravo: ["برافو!", "رائع!", "ممتاز!"],
+    speech: "ar-SA",
+    jobs: [
+      { e: "👨‍🚒", n: "رجل إطفاء" }, { e: "👨‍⚕️", n: "طبيب" }, { e: "👩‍🏫", n: "معلمة" },
+      { e: "👮", n: "شرطي" }, { e: "👨‍🍳", n: "طباخ" }, { e: "👷", n: "بنّاء" },
+      { e: "👨‍🌾", n: "مزارع" }, { e: "👩‍✈️", n: "طيار" }, { e: "🧑‍🎨", n: "رسام" }
+    ],
+    tools: [
+      { e: "🔨", n: "مطرقة" }, { e: "🪛", n: "مفك" }, { e: "🔧", n: "مفتاح ربط" },
+      { e: "🪚", n: "منشار" }, { e: "📏", n: "مسطرة" }, { e: "✂️", n: "مقص" },
+      { e: "🪜", n: "سلم" }, { e: "🪣", n: "دلو" }, { e: "🧲", n: "مغناطيس" }
+    ],
+    equipment: [
+      { e: "⛑️", n: "خوذة" }, { e: "🦺", n: "سترة" }, { e: "🥽", n: "نظارات" },
+      { e: "🧤", n: "قفازات" }, { e: "👢", n: "جزمة" }, { e: "🥼", n: "معطف مختبر" },
+      { e: "🧯", n: "طفاية حريق" }, { e: "🔦", n: "مصباح يدوي" }, { e: "🩺", n: "سماعة طبية" }
+    ]
+  }
+};
+
+let lang = "ro";
+let mode = null;
+const L = () => CONTENT[lang];
+const $ = id => document.getElementById(id);
+
+let AC = null;
+function audio() {
+  if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+  if (AC.state === "suspended") AC.resume();
+  return AC;
+}
+function tone(freq, start, dur, type = "sine", vol = 0.25) {
+  const ctx = audio();
+  const o = ctx.createOscillator(), g = ctx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(0, ctx.currentTime + start);
+  g.gain.linearRampToValueAtTime(vol, ctx.currentTime + start + 0.02);
+  g.gain.linearRampToValueAtTime(0, ctx.currentTime + start + dur);
+  o.connect(g).connect(ctx.destination);
+  o.start(ctx.currentTime + start); o.stop(ctx.currentTime + start + dur + 0.05);
+}
+function playPop() { tone(660, 0, 0.12, "triangle", 0.3); tone(990, 0.05, 0.12, "triangle", 0.2); }
+
+function speak(text) {
+  if (!("speechSynthesis" in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = L().speech; u.rate = 0.85; u.pitch = 1.1;
+  speechSynthesis.speak(u);
+}
+
+const CONFETTI = ["#ff5c5c", "#ffd23f", "#3ec1ff", "#4ddf8a", "#ff9ff3", "#ffa53f"];
+function celebrate(x, y) {
+  for (let i = 0; i < 28; i++) {
+    const p = document.createElement("div");
+    p.className = "piece";
+    p.style.left = x + "px"; p.style.top = y + "px";
+    p.style.background = CONFETTI[i % CONFETTI.length];
+    p.style.setProperty("--dx", (Math.random() * 500 - 250) + "px");
+    p.style.animationDelay = (Math.random() * 0.2) + "s";
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 2000);
+  }
+  const s = document.createElement("div");
+  s.className = "star";
+  s.textContent = ["⭐", "🌟", "✨"][Math.floor(Math.random() * 3)];
+  s.style.left = (x - 30) + "px"; s.style.top = (y - 30) + "px";
+  document.body.appendChild(s);
+  setTimeout(() => s.remove(), 1300);
+}
+
+function showGame(which) {
+  mode = which;
+  $("menu").classList.add("hidden");
+  $("gameView").classList.remove("hidden");
+  $("homeBtn").classList.remove("hidden");
+  $("feedback").textContent = L().prompt[which];
+  const grid = $("grid"); grid.innerHTML = "";
+
+  L()[which].forEach(item => {
+    const b = document.createElement("button");
+    b.className = "card"; b.type = "button";
+    b.innerHTML = `<span class="emoji">${item.e}</span><span class="label">${item.n}</span>`;
+    b.addEventListener("pointerdown", () => {
+      const r = b.getBoundingClientRect();
+      playPop();
+      speak(item.n);
+      $("feedback").textContent = item.e + " " + item.n + " ⭐";
+      celebrate(r.left + r.width / 2, r.top + r.height / 2);
+    });
+    grid.appendChild(b);
+  });
+  requestAnimationFrame(fitLabels);
+}
+
+function fitLabels() {
+  document.querySelectorAll("#grid .card").forEach(card => {
+    const label = card.querySelector(".label");
+    const maxH = card.clientHeight * 0.28;
+    let size = Math.max(12, Math.min(card.clientHeight * 0.16, 64));
+    label.style.fontSize = size + "px";
+    while ((label.scrollHeight > maxH || label.scrollWidth > card.clientWidth - 12) && size > 10) {
+      size -= 1;
+      label.style.fontSize = size + "px";
+    }
+  });
+}
+window.addEventListener("resize", fitLabels);
+
+function showMenu() {
+  mode = null;
+  $("gameView").classList.add("hidden");
+  $("homeBtn").classList.add("hidden");
+  $("menu").classList.remove("hidden");
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+}
+
+function setLanguage(code) {
+  lang = code;
+  document.documentElement.lang = code;
+  document.documentElement.dir = code === "ar" ? "rtl" : "ltr";
+  document.querySelectorAll(".langs button").forEach(b => b.classList.toggle("active", b.dataset.lang === code));
+  const m = L().menu;
+  $("btnJobs").textContent = m[0];
+  $("btnTools").textContent = m[1];
+  $("btnEquipment").textContent = m[2];
+  if (mode) showGame(mode);
+}
+
+document.querySelectorAll(".langs button").forEach(b => {
+  b.addEventListener("click", () => setLanguage(b.dataset.lang));
+});
+$("btnJobs").addEventListener("click", () => showGame("jobs"));
+$("btnTools").addEventListener("click", () => showGame("tools"));
+$("btnEquipment").addEventListener("click", () => showGame("equipment"));
+$("homeBtn").addEventListener("click", showMenu);
+document.addEventListener("dblclick", e => e.preventDefault());
+
+setLanguage("ro");
+</script>
+</body>
+</html>
