@@ -16,8 +16,7 @@ No server or installation required.
 3. Use the **◀ / ▶** arrows or the dropdown menu to navigate between pages. The selected page is displayed below.
 
 It also works on phones and tablets (responsive layout).
-
-> Tip: You can also publish the folder with **GitHub Pages** for online access.
+**GitHub Pages** for online access.
 
 ## Included pages
 
